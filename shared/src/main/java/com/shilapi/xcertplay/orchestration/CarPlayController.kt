@@ -984,8 +984,9 @@ class CarPlayController(
     }
 
     // Each new cluster stream starts with the map drawn (its initialURL); send only real changes.
-    private fun applyClusterUi(requestedShown: Boolean) = synchronized(clusterUiLock) {
-        val shown = requestedShown && !com.shilapi.xcertplay.airplay.ClusterPlayerSettings.enabled(appContext)
+    private fun applyClusterUi(requested: Boolean) = synchronized(clusterUiLock) {
+        val wanted = BydNavigationOutputs.clusterUiFilter?.invoke(requested) ?: requested
+        val shown = wanted && !com.shilapi.xcertplay.airplay.ClusterPlayerSettings.enabled(appContext)
         val session = activeSession ?: return@synchronized
         val stream = session.clusterStream.takeIf { it > 0 } ?: return@synchronized
         if (clusterUiStream != session to stream) {
