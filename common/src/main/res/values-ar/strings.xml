@@ -528,6 +528,7 @@
     <string name="settings_video_use_iphone_network_description">يحمّل بث الفيديو عبر اتصال الإنترنت في iPhone، وقد يستخدم بياناته الخلوية. تستمر مقاطع الفيديو المكوّنة من ملف واحد في استخدام اتصال وحدة السيارة. أوقف هذا الخيار إذا تعذّر تشغيل إحدى عمليات البث. يسري على الفيديو التالي الذي تفتحه.</string>
     <string name="video_off_gear_unreadable">لا يمكن تشغيل الفيديو على شاشة السيارة: لا يستطيع DiPlay قراءة وضع ناقل الحركة.</string>
     <string name="video_gear_no_reply">لم يستجب ADB في وحدة القيادة لقراءة وضع ناقل الحركة.</string>
+    <string name="settings_ecarx_video_while_parked_description">iOS 27: يظهر الفيديو الذي ترسله من iPhone إلى CarPlay على شاشة السيارة ما دام ناقل الحركة على P؛ يقرأ DiPlay ناقل الحركة من بيانات سيارة ECARX دون الحاجة إلى ADB. يُغلق المشغّل عند الخروج من P. يعمل الفيديو العادي عبر HTTPS (مثل Safari)؛ أما الفيديو المحمي بـ FairPlay مثل Apple TV+ فيحتاج إلى مستقبل مرخّص ولا يعمل هنا. يُطبَّق عند الاتصال التالي.</string>
     <string name="cluster_song">الأغنية على لوحة العدادات</string>
     <string name="cluster_song_description">يظهر اسم أغنية CarPlay والفنان في بطاقة الموسيقى على لوحة العدادات، مع التشغيل والإيقاف المؤقت. تظهر البطاقة كمصدر الموسيقى «آخر» من BYD، لأن لوحة العدادات لا تعرض مصدر CarPlay الخاص. يُطبَّق فورًا. يتطلب ADB عبر الشبكة على وحدة القيادة.</string>
     <string name="cluster_song_gate">تنشيط بطاقة الموسيقى تلقائياً</string>
