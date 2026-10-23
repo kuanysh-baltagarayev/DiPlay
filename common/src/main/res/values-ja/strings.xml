@@ -601,6 +601,7 @@
     <string name="settings_video_use_iphone_network_description">iPhoneのインターネット接続でストリーミング動画を読み込みます。iPhoneのモバイルデータ通信を使用する場合があります。単一ファイルの動画は引き続き車載端末の接続を使用します。この方法で再生できない配信では、設定をオフにしてください。次に開く動画から適用されます。</string>
     <string name="video_off_gear_unreadable">車の画面で動画を再生できません：DiPlay がギア位置を読み取れません。</string>
     <string name="video_gear_no_reply">車載端末のADBがギア位置の読み取りに応答しませんでした。</string>
+    <string name="settings_ecarx_video_while_parked_description">iOS 27：iPhone から CarPlay に送った動画は、シフトが P の間だけ車の画面に表示されます。シフトは ECARX の車両データから読み取るため ADB は不要です。P から外すとプレーヤーは閉じます。通常の HTTPS 動画（Safari など）は再生できます。Apple TV+ など FairPlay で保護された動画はライセンスのある受信機が必要なため、ここでは再生できません。次回の接続から適用されます。</string>
     <string name="cluster_song">メーターに曲を表示</string>
     <string name="cluster_song_description">CarPlayの曲名とアーティストを、再生・一時停止状態とともにメーターの音楽カードに表示します。メーターがCarPlayの音源を直接表示できないため、BYDの「その他の音楽」として表示されます。変更はすぐに反映されます。車載端末のネットワークADBが必要です。</string>
     <string name="cluster_song_gate">音楽カードを自動起動</string>
