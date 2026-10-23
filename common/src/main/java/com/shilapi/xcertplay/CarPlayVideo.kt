@@ -273,7 +273,9 @@ internal object CarPlayVideo : CarPlayVideoListener {
         }
     }
 
-    override fun readParked(): Boolean? = appContext?.let(BydNavigationOutputs::parked)
+    override fun readParked(): Boolean? = appContext?.let {
+        if (EcarxWheelSpeed.present()) EcarxWheelSpeed.parked(it) else BydNavigationOutputs.parked(it)
+    }
 
     override fun usesIphoneNetworkForVideo(): Boolean =
         appContext?.let(AirPlayPersistence::loadVideoUseIphoneNetwork) == true
