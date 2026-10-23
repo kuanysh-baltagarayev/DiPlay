@@ -51,7 +51,7 @@ internal object UpdateAvailability {
             checksumsUrl = values.getString(CHECKSUMS_URL, null) ?: return null,
             releaseNotes = values.getString(RELEASE_NOTES, "") ?: "",
         )
-        if (UpdateVersion.isNewer(release.tagName, installedVersion)) return release
+        if (GeelyUpdates.ownRelease(release.apkUrl) && UpdateVersion.isNewer(release.tagName, installedVersion)) return release
         clear(context)
         return null
     }
