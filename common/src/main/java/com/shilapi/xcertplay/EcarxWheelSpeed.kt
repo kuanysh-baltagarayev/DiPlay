@@ -1,6 +1,8 @@
 package com.shilapi.xcertplay
 
 import android.content.Context
+import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.os.SystemClock
 import android.util.Log
 import com.shilapi.xcertplay.transport.Iap2LocationProvider
@@ -73,6 +75,12 @@ internal object EcarxWheelSpeed : VehicleSpeedSource {
     fun present(): Boolean = runCatching { Class.forName(CAR); Class.forName(SENSOR) }.isSuccess
 
     fun attach(appContext: Context) = apply { context = appContext.applicationContext }
+
+    /** Whether this head unit has a GPS receiver of its own; the KX11 has none. */
+    fun hasGps(context: Context): Boolean = runCatching {
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_LOCATION_GPS) &&
+            context.getSystemService(LocationManager::class.java)?.allProviders?.contains(LocationManager.GPS_PROVIDER) == true
+    }.getOrDefault(false)
 
     @Synchronized
     override fun start() {
