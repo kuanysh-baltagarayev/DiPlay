@@ -1099,4 +1099,6 @@
     <string name="settings_wifi_direct_unavailable">Kullanılamıyor</string>
     <string name="settings_wifi_direct_unsupported_help">Bağlantı kurulumunda Aracın dahili erişim noktası veya Mevcut Wi-Fi / Aynı Yerel Ağ seçeneğini seçin, ardından tekrar deneyin.</string>
     <string name="wired_teardown_pending">USB temizliği hâlâ sürüyor. iPhone bağlantısını kesin, bekleyin ve “%1$s” seçeneğine dokunun.</string>
+    <string name="settings_ecarx_video_while_parked_description">iOS 27: Vites P konumundayken iPhone\'dan CarPlay\'e gönderdiğiniz video araç ekranında görünür. Vites bilgisi ECARX araç verisinden gelir, ADB gerekmez. P\'den çıktığınızda oynatıcı kapanır. Düz HTTPS videolar (örneğin Safari\'den) oynar; Apple TV+ gibi FairPlay korumalı videolar lisanslı bir alıcı gerektirir ve burada oynamaz. Bir sonraki bağlantıda uygulanır.</string>
+    <string name="update_installing_quietly">Arka planda yükleniyor. CarPlay yaklaşık bir dakika içinde yeniden başlayacak.</string>
 </resources>
