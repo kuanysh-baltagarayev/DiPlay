@@ -1104,4 +1104,6 @@
     <string name="settings_wifi_direct_unsupported_help">In Configurazione connessione scegli Hotspot integrato dell’auto o Wi-Fi esistente / Stessa LAN, poi riprova.</string>
     <string name="wired_teardown_pending">La pulizia USB è ancora in corso. Scollega l’iPhone, attendi e tocca «%1$s».</string>
     <string name="geely_cluster_map_toggle_label">Mappa sul quadro</string>
+    <string name="hud_info_ice">GHIACCIO</string>
+    <string name="hud_info_km">km</string>
 </resources>
