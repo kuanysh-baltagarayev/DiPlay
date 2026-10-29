@@ -1116,4 +1116,6 @@
     <string name="settings_wifi_direct_unsupported_help">「接続設定」で「車載ホットスポット」または「既存のWi-Fi／同一LAN」を選んでから再試行してください。</string>
     <string name="wired_teardown_pending">USBの終了処理が続いています。iPhoneを外して待ち、「%1$s」をタップしてください。</string>
     <string name="geely_cluster_map_toggle_label">メーターに地図</string>
+    <string name="hud_info_ice">凍結</string>
+    <string name="hud_info_km">km</string>
 </resources>

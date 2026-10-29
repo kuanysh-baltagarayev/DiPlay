@@ -1074,4 +1074,6 @@
     <string name="settings_wifi_direct_unsupported_help">請在「連線設定」選擇「車載熱點」或「現有 Wi-Fi / 同一區域網路」，再重試。</string>
     <string name="wired_teardown_pending">USB 清理仍在進行中。請拔除 iPhone，稍候，然後點按「%1$s」。</string>
     <string name="geely_cluster_map_toggle_label">儀表地圖</string>
+    <string name="hud_info_ice">結冰</string>
+    <string name="hud_info_km">公里</string>
 </resources>
