@@ -1068,4 +1068,6 @@
     <string name="settings_ambient_short_beats">Зберігати короткі удари</string>
     <string name="settings_ambient_short_beats_description">Короткий удар між двома оновленнями підсвічування все одно до нього доходить. Підсвічування може пульсувати частіше. Зміни застосовуються після збереження.</string>
     <string name="geely_cluster_map_toggle_label">Карта на приладовій панелі</string>
+    <string name="hud_info_ice">ЛІД</string>
+    <string name="hud_info_km">км</string>
 </resources>

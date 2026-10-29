@@ -1056,4 +1056,6 @@
     <string name="settings_ambient_short_beats">Сохранять короткие удары</string>
     <string name="settings_ambient_short_beats_description">Короткий удар, попавший между двумя обновлениями подсветки, всё равно до неё доходит. Подсветка может пульсировать чаще. Изменения применяются после сохранения.</string>
     <string name="geely_cluster_map_toggle_label">Карта на приборке</string>
+    <string name="hud_info_ice">ЛЁД</string>
+    <string name="hud_info_km">км</string>
 </resources>

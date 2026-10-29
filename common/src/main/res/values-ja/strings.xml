@@ -1154,4 +1154,6 @@
     <string name="settings_ambient_short_beats">短いビートを保持</string>
     <string name="settings_ambient_short_beats_description">ライトの 2 回の更新の間に入った短いビートもライトに反映されます。ライトの点滅が増えることがあります。保存後に反映されます。</string>
     <string name="geely_cluster_map_toggle_label">メーターに地図</string>
+    <string name="hud_info_ice">凍結</string>
+    <string name="hud_info_km">km</string>
 </resources>

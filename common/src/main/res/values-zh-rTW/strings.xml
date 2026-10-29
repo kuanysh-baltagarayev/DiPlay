@@ -1112,4 +1112,6 @@
     <string name="settings_ambient_short_beats">保留短拍</string>
     <string name="settings_ambient_short_beats_description">落在兩次燈光寫入之間的短拍也會顯示到燈上，燈光可能閃動得更頻繁。儲存後生效。</string>
     <string name="geely_cluster_map_toggle_label">儀表地圖</string>
+    <string name="hud_info_ice">結冰</string>
+    <string name="hud_info_km">公里</string>
 </resources>

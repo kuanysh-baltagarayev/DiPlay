@@ -1101,4 +1101,6 @@
     <string name="settings_ambient_short_beats">الاحتفاظ بالإيقاعات القصيرة</string>
     <string name="settings_ambient_short_beats_description">الإيقاع الذي يقع بين تحديثين للإضاءة يصل إليها أيضًا. قد تنبض الإضاءة أكثر. تُطبق التغييرات بعد الحفظ.</string>
     <string name="geely_cluster_map_toggle_label">الخريطة على العدادات</string>
+    <string name="hud_info_ice">جليد</string>
+    <string name="hud_info_km">كم</string>
 </resources>

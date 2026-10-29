@@ -1142,4 +1142,6 @@
     <string name="settings_ambient_short_beats">Mantieni i battiti brevi</string>
     <string name="settings_ambient_short_beats_description">Un battito che cade tra due aggiornamenti delle luci arriva comunque alle luci. Le luci possono pulsare più spesso. Le modifiche si applicano dopo il salvataggio.</string>
     <string name="geely_cluster_map_toggle_label">Mappa sul quadro</string>
+    <string name="hud_info_ice">GHIACCIO</string>
+    <string name="hud_info_km">km</string>
 </resources>
