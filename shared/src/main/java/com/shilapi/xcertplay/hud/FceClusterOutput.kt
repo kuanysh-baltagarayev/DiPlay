@@ -129,7 +129,9 @@ internal class FceClusterOutput(private val writer: FcePropertyWriter) {
  * last known value of each is kept.
  */
 internal class FceNavigationState {
-    private var state: Int? = null
+    /** Last RouteGuidanceState (0x01), null until one came. */
+    var state: Int? = null
+        private set
 
     /** The navigation app the iPhone last named; "" once it reported that navigation ended. */
     var source: String? = null
