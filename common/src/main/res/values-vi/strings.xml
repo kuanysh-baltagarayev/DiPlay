@@ -1152,4 +1152,12 @@
     <string name="settings_cluster_song_worker_hint">Giữ một tiến trình ghi chạy liên tục qua ADB thay vì khởi động tiến trình mới cho mỗi lần cập nhật, và lấy ID nguồn nhạc từ phần mềm của chính chiếc xe. Hãy thử nếu thẻ nhạc không cập nhật; để tắt nếu thẻ đã hoạt động. Áp dụng ngay.</string>
     <string name="settings_ambient_short_beats">Giữ nhịp ngắn</string>
     <string name="settings_ambient_short_beats_description">Một nhịp rơi vào giữa hai lần cập nhật đèn vẫn đến được đèn. Đèn có thể nháy theo nhịp nhiều hơn. Thay đổi áp dụng sau khi lưu.</string>
+    <string name="settings_ecarx_video_while_parked_description">iOS 27: video bạn gửi từ iPhone sang CarPlay hiện trên màn hình xe khi cần số ở P; số được lấy từ dữ liệu ECARX của xe, không cần ADB. Trình phát đóng khi bạn rời P. Video HTTPS thông thường (ví dụ từ Safari) phát được; video có bảo vệ FairPlay như Apple TV+ cần đầu thu được cấp phép nên không phát ở đây. Áp dụng ở lần kết nối tiếp theo.</string>
+    <string name="update_installing_quietly">Đang cài đặt ở chế độ nền. CarPlay sẽ khởi động lại sau khoảng một phút.</string>
+    <string name="hud_info_ice">BĂNG</string>
+    <string name="hud_info_km">km</string>
+    <string name="settings_hud_map_auto">Bản đồ HUD khi dẫn đường</string>
+    <string name="settings_hud_map_auto_description">Tự mở bản đồ CarPlay nhỏ trên HUD kính lái khi iPhone bắt đầu dẫn đường và đóng lại khi kết thúc. Mặc định tắt: khi đó bản đồ được mở và đóng bằng một nút (phím SRC của MConfig+: hành động 38, hoặc Intent tùy chỉnh com.shilapi.xcertplay.GEELY_CLUSTER_MAP_TOGGLE tới com.shihab.diplay); khi bật công tắc này, phím sẽ ghi đè lộ trình cho đến lộ trình kế tiếp. Áp dụng ngay.</string>
+    <string name="settings_hud_map_mode">Bản đồ trên HUD thay vì cụm đồng hồ</string>
+    <string name="settings_hud_map_mode_description">Phím SRC (MConfig+, hành động 38) mở bản đồ CarPlay trên HUD kính lái trong một cửa sổ nhỏ, thay cho bản đồ toàn chiều rộng trên cụm đồng hồ. Mặc định tắt: bản đồ mở trên cụm đồng hồ. Áp dụng ở lần kết nối tiếp theo.</string>
 </resources>

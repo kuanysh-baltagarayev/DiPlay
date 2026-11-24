@@ -1146,4 +1146,12 @@
     <string name="settings_cluster_song_worker_hint">Garde un seul processus d’écriture actif via ADB au lieu d’en lancer un à chaque mise à jour, et prend l’identifiant de la source musicale dans le logiciel de la voiture. Essayez-le si la fiche musique ne se met pas à jour ; laissez-le désactivé si elle fonctionne déjà. S’applique immédiatement.</string>
     <string name="settings_ambient_short_beats">Garder les battements courts</string>
     <string name="settings_ambient_short_beats_description">Un battement qui tombe entre deux mises à jour des lampes leur parvient quand même. Les lampes peuvent pulser plus souvent. Les changements s’appliquent après l’enregistrement.</string>
+    <string name="settings_ecarx_video_while_parked_description">iOS 27 : la vidéo envoyée de l’iPhone vers CarPlay s’affiche sur l’écran de la voiture quand la boîte est sur P ; la position vient des données ECARX de la voiture, sans ADB. Le lecteur se ferme quand vous quittez P. Une vidéo HTTPS simple (par exemple depuis Safari) est lue ; une vidéo protégée par FairPlay, comme Apple TV+, exige un récepteur sous licence et n’est pas lue ici. S’applique à la prochaine connexion.</string>
+    <string name="update_installing_quietly">Installation en arrière-plan. CarPlay redémarrera dans environ une minute.</string>
+    <string name="hud_info_ice">VERGLAS</string>
+    <string name="hud_info_km">km</string>
+    <string name="settings_hud_map_auto">Carte sur le HUD avec la navigation</string>
+    <string name="settings_hud_map_auto_description">Ouvre tout seul la petite carte CarPlay sur l’affichage tête haute du pare-brise quand l’iPhone commence à guider un itinéraire, et la ferme à l’arrivée. Désactivé par défaut : la carte s’ouvre et se ferme alors avec un bouton (la touche SRC de MConfig+ : action 38, ou un Intent personnalisé com.shilapi.xcertplay.GEELY_CLUSTER_MAP_TOGGLE pour com.shihab.diplay) ; avec ce réglage activé, la touche l’emporte sur l’itinéraire jusqu’au suivant. S’applique immédiatement.</string>
+    <string name="settings_hud_map_mode">Carte sur le HUD au lieu du combiné</string>
+    <string name="settings_hud_map_mode_description">La touche SRC (MConfig+, action 38) ouvre la carte CarPlay sur l’affichage tête haute du pare-brise, dans une petite fenêtre, au lieu de la carte pleine largeur sur le combiné d’instruments. Désactivé par défaut : la carte s’ouvre sur le combiné. S’applique à la prochaine connexion.</string>
 </resources>
