@@ -1517,7 +1517,11 @@ class CarPlayController(
                 if (!isStaleWirelessRun(generation)) startedHotspot?.onCarPlayConfirmed()
             }
             wirelessAirPlayHandshake.begin(generation)
-            val preferredFamily = HotspotAddressPolicy.parseFamily(
+            // Geely KX11 (2026-11-18): the iPhone's SYN to the link-local IPv6 address arrived, but the reply had
+            // no route (fe80::/64 of the hotspot interface is in no table an ip rule reads), so a session never
+            // came up over IPv6. There IPv4 is published whenever the hotspot has one, whatever family an earlier
+            // flip saved ([CarPlayRuntimeConfig.wirelessIpv4Only]).
+            val preferredFamily = if (config.wirelessIpv4Only) HotspotAddressPolicy.FAMILY_IPV4 else HotspotAddressPolicy.parseFamily(
                 appContext.getSharedPreferences(WIRELESS_PREFS, Context.MODE_PRIVATE)
                     .getString(HOTSPOT_FAMILY_PREFERENCE_KEY, null),
             )
@@ -3359,6 +3363,8 @@ class CarPlayController(
 
     private fun flipWirelessAddressFamily(generation: Int) = synchronized(wirelessResourceLock) {
         if (isStaleWirelessRun(generation)) return@synchronized
+        // The next attempt publishes IPv4 again anyway ([CarPlayRuntimeConfig.wirelessIpv4Only]).
+        if (config.wirelessIpv4Only) return@synchronized
         val published = wirelessPublishedAddress
         val next = published?.let { wirelessAddressRecovery?.nextFamily(it) }
         val from = published?.let {
