@@ -1025,7 +1025,6 @@
     <string name="settings_wifi_direct_unavailable">Недоступно</string>
     <string name="settings_wifi_direct_unsupported_help">У розділі «Налаштування підключення» виберіть «Вбудована точка доступу автомобіля» або «Наявна Wi-Fi / Одна LAN» і повторіть спробу.</string>
     <string name="wired_teardown_pending">Завершення роботи USB ще триває. Від’єднайте iPhone, зачекайте та натисніть «%1$s».</string>
-    <string name="geely_cluster_map_toggle_label">Карта на приладовій панелі</string>
     <string name="hud_info_ice">ЛІД</string>
     <string name="hud_info_km">км</string>
     <string name="settings_hud_map_auto">Карта на HUD під час навігації</string>

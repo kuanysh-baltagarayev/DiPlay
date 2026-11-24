@@ -1062,7 +1062,6 @@
     <string name="settings_wifi_direct_unavailable">غير متاح</string>
     <string name="settings_wifi_direct_unsupported_help">اختر «نقطة اتصال السيارة المدمجة» أو «شبكة Wi-Fi موجودة / نفس الشبكة المحلية» في «إعداد الاتصال»، ثم أعد المحاولة.</string>
     <string name="wired_teardown_pending">لا يزال تنظيف USB جارياً. افصل iPhone وانتظر، ثم اضغط على «%1$s».</string>
-    <string name="geely_cluster_map_toggle_label">الخريطة على العدادات</string>
     <string name="hud_info_ice">جليد</string>
     <string name="hud_info_km">كم</string>
     <string name="settings_hud_map_auto">خريطة HUD مع الملاحة</string>

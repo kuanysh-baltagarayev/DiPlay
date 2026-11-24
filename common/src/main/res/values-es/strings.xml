@@ -1013,7 +1013,6 @@
     <string name="settings_wifi_direct_unavailable">No disponible</string>
     <string name="settings_wifi_direct_unsupported_help">En «Configuración de conexión», elige «Punto de acceso integrado del coche» o «Wi-Fi existente / Misma LAN» y reintenta.</string>
     <string name="wired_teardown_pending">La limpieza USB sigue en curso. Desconecta el iPhone, espera y pulsa «%1$s».</string>
-    <string name="geely_cluster_map_toggle_label">Mapa en el cuadro</string>
     <string name="hud_info_ice">HIELO</string>
     <string name="hud_info_km">km</string>
     <string name="settings_hud_map_auto">Mapa en el HUD con la navegación</string>
