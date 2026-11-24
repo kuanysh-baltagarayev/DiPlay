@@ -147,11 +147,6 @@ internal object EcarxWheelSpeed : VehicleSpeedSource {
     private val supportedTypes = HashSet<Int>() // guarded by itself: only a yes is kept
     private val deniedAt = HashMap<Int, Long>() // guarded by supportedTypes: when a no was last heard
 
-    /** The framework may answer "no" while it is still coming up, so a no is asked again after a while. */
-    private const val ASK_AGAIN_MILLIS = 30_000L
-
-    private fun statusSupported(status: String?): Boolean = status != null && status != "notavailable" && status != "error"
-
     /**
      * The latest value of any ECARX sensor, or null when it cannot be read or the sensor is not
      * supported (an unsupported sensor may read 0). Blocking (a binder call): not for the main thread.
@@ -163,15 +158,25 @@ internal object EcarxWheelSpeed : VehicleSpeedSource {
         val known = synchronized(supportedTypes) {
             when {
                 type in supportedTypes -> true
-                (deniedAt[type] ?: Long.MIN_VALUE).let { now - it < ASK_AGAIN_MILLIS } -> false
+                ecarxStillDenied(deniedAt[type], now) -> false
                 else -> null
             }
         }
         if (known == false) return null
         if (known == null) {
-            val supported = runCatching { statusSupported(call(manager, "isSensorSupported", type)?.toString()) }
-                .getOrNull() ?: return null
-            synchronized(supportedTypes) { if (supported) supportedTypes += type else deniedAt[type] = now }
+            val status = runCatching { call(manager, "isSensorSupported", type)?.toString() }
+            Log.i(TAG, "sensor $type support: ${status.getOrNull() ?: status.exceptionOrNull()}")
+            // A failed call is asked again at the next read; only an answer is kept, as for the speed.
+            if (status.isFailure) return null
+            val supported = statusSupported(status.getOrNull())
+            // An answer of a manager dropped meanwhile is not kept for the new one.
+            synchronized(supportedTypes) {
+                when {
+                    sensor !== manager -> Unit
+                    supported -> supportedTypes += type
+                    else -> deniedAt[type] = now
+                }
+            }
             if (!supported) return null
         }
         return latestValue(manager, type)
@@ -291,6 +296,10 @@ internal object EcarxWheelSpeed : VehicleSpeedSource {
         // The new manager is asked again, and nothing read through the old one is sent with its readings.
         speedSupported = false
         speedDeniedAt = null
+        synchronized(supportedTypes) {
+            supportedTypes.clear()
+            deniedAt.clear()
+        }
         synchronized(this) {
             gear = null
             samples.clear()
