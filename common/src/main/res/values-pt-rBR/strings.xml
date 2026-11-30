@@ -1111,4 +1111,12 @@
     <string name="settings_wifi_direct_unavailable">Não disponível</string>
     <string name="settings_wifi_direct_unsupported_help">Escolha Hotspot interno do carro ou Wi-Fi existente / Mesma LAN em Configuração de conexão e tente de novo.</string>
     <string name="wired_teardown_pending">A limpeza do USB ainda está em andamento. Desconecte o iPhone, aguarde e toque em %1$s.</string>
+    <string name="settings_ecarx_video_while_parked_description">iOS 27: o vídeo que você envia do iPhone para o CarPlay aparece na tela do carro com o câmbio em P; a posição do câmbio vem dos dados ECARX do carro, sem precisar de ADB. O player fecha quando você sai de P. Vídeo HTTPS simples (por exemplo, do Safari) é reproduzido; vídeo protegido por FairPlay, como o Apple TV+, precisa de um receptor licenciado e não é reproduzido aqui. Aplica-se na próxima conexão.</string>
+    <string name="update_installing_quietly">Instalando em segundo plano. O CarPlay será reiniciado em cerca de um minuto.</string>
+    <string name="hud_info_ice">GELO</string>
+    <string name="hud_info_km">km</string>
+    <string name="settings_hud_map_auto">Mapa no HUD com navegação</string>
+    <string name="settings_hud_map_auto_description">Abre sozinho o mapa pequeno do CarPlay no HUD do para-brisa quando o iPhone começa a guiar uma rota e o fecha no fim. Desativado por padrão: o mapa abre e fecha com um botão (a tecla SRC do MConfig+: ação 38, ou um Intent personalizado com.shilapi.xcertplay.GEELY_CLUSTER_MAP_TOGGLE para com.shihab.diplay); com esta opção ativada, a tecla prevalece sobre a rota até a próxima rota. Aplica-se na hora.</string>
+    <string name="settings_hud_map_mode">Mapa no HUD em vez do painel de instrumentos</string>
+    <string name="settings_hud_map_mode_description">A tecla SRC (ação 38 do MConfig+) abre o mapa do CarPlay no HUD do para-brisa, em uma janela pequena, em vez do mapa em largura total no painel de instrumentos. Desativado por padrão: o mapa abre no painel de instrumentos. Aplica-se na próxima conexão.</string>
 </resources>
