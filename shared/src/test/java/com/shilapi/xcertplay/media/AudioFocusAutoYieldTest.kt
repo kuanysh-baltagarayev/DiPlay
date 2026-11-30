@@ -144,7 +144,9 @@ class AudioFocusAutoYieldTest {
     }
 
     @Test fun refusedRequestIsAskedAgainAndRestoresMediaOnceGranted() {
-        val coordinator = coordinator()
+        val gains = mutableListOf<Int>()
+        val coordinator = AudioFocusCoordinator(context, true, true, onMediaFocusChange = gains::add)
+            .also(coordinators::add)
         val first = track(); val phone = track(); val second = track()
         coordinator.acquire(first, AudioChannel.MEDIA, attributes)
         coordinator.acquire(phone, AudioChannel.PHONE, attributes)
@@ -155,10 +157,15 @@ class AudioFocusAutoYieldTest {
         shadowOf(manager).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
         coordinator.acquire(second, AudioChannel.MEDIA, attributes)
         assertEquals(listOf(0f), volumes(second))
+        val beforeGrant = gains.toList()
         shadowOf(manager).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
         assertEquals(listOf(0f, 1f), volumes(second))
         assertTrue(volumes(phone).isEmpty())
+        // The granted retry reaches the renderers once, as Android's gain callback would.
+        assertEquals(beforeGrant + AudioManager.AUDIOFOCUS_GAIN, gains)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5))
+        assertEquals(beforeGrant + AudioManager.AUDIOFOCUS_GAIN, gains)
     }
 
     @Test fun sinkFocusTeardownRejectsLateWorkerAcquisitionAndQueuedCallbacks() {
