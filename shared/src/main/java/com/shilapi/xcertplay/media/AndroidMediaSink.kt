@@ -178,16 +178,21 @@ internal class AudioFocusCoordinator(
         handler.postDelayed({ retryFocus(generation, attempt) }, FOCUS_RETRY_DELAY_MS)
     }
 
-    @Synchronized
     private fun retryFocus(generation: Long, attempt: Int) {
-        val pending = request
-        if (closed || generation != focusGeneration || pending == null || active.isEmpty()) return
-        val result = manager?.let(pending::request) ?: return
-        if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) setMediaVolume(FULL_VOLUME)
-        val line = "Audio: focus retry $attempt granted=$result activeTracks=${active.size}"
-        Log.i(TAG, line)
-        runCatching { report(line) }
-        if (result == AudioManager.AUDIOFOCUS_REQUEST_FAILED) scheduleFocusRetry(generation, attempt + 1)
+        val grantedMedia = synchronized(this) {
+            val pending = request
+            if (closed || generation != focusGeneration || pending == null || active.isEmpty()) return
+            val result = manager?.let(pending::request) ?: return
+            if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) setMediaVolume(FULL_VOLUME)
+            val line = "Audio: focus retry $attempt granted=$result activeTracks=${active.size}"
+            Log.i(TAG, line)
+            runCatching { report(line) }
+            if (result == AudioManager.AUDIOFOCUS_REQUEST_FAILED) scheduleFocusRetry(generation, attempt + 1)
+            result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED && requestedChannel == AudioChannel.MEDIA
+        }
+        // A granted request brings no gain callback, so tell the renderers as Android's gain would: a music
+        // track whose start the car refused while the call held focus is started again (MediaFocusRestart).
+        if (grantedMedia) runCatching { onMediaFocusChange(AudioManager.AUDIOFOCUS_GAIN) }
     }
 
     private fun setMediaVolume(volume: Float) {
