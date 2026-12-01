@@ -46,6 +46,13 @@ class GeelyClusterMapLayoutTest {
         assertFalse(mconfigVersionAtLeast("test", 48, 3))
     }
 
+    @Test fun aLeftoverMapModeIsGivenBackOnlyWhenNoDashboardMayOwnIt() {
+        assertTrue(staleMapNeedsRelease(EcarxDim.NAVI_MODE_FULL, dashboardInstalled = false))
+        assertTrue(staleMapNeedsRelease(null, dashboardInstalled = false))
+        assertFalse(staleMapNeedsRelease(EcarxDim.NAVI_MODE_FULL, dashboardInstalled = true))
+        assertFalse(staleMapNeedsRelease(EcarxDim.NAVI_MODE_OFF, dashboardInstalled = false))
+    }
+
     @Test fun theDimMessageFollowsOnlyAWorkingModeSwitch() {
         assertTrue(dimMessageDue(true))
         assertFalse(dimMessageDue(false))

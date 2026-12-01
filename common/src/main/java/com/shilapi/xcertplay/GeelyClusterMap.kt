@@ -117,6 +117,7 @@ internal object GeelyClusterMap {
     private const val HUD_RAISE_DELAY_MILLIS = 800L
     /** Set while DiPlay holds the cluster in map mode, so a killed process is undone at the next start. */
     private const val KEY_HELD = "dim_held"
+    private const val DASHBOARD_PACKAGE = "ru.stellar.mspeed"
     /** ECARX names every extra display "HDMI", so the canvas that reaches the cluster is found by id. */
     private const val DISPLAY_ID = 2
     /** BYD's own cluster display; DiPlay's BYD cluster output owns those head units. */
@@ -410,8 +411,14 @@ internal object GeelyClusterMap {
     /** A process killed while it held the cluster leaves it on display 2's last frame or black. */
     private fun releaseStale(app: Context) {
         if (!app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_HELD, false)) return
-        Log.i(TAG, "a previous run left the cluster in map mode (naviMode ${EcarxDim.naviMode(app)}); giving it back")
-        EcarxDim.switch(app, false)
+        val mode = naviMode(app)
+        val dashboard = dashboardInstalled(app)
+        if (staleMapNeedsRelease(mode, dashboard)) {
+            Log.i(TAG, "a previous run left the cluster in map mode (naviMode $mode); giving it back")
+            EcarxDim.switch(app, false)
+        } else {
+            Log.i(TAG, "a previous run held the cluster; naviMode $mode, cluster dashboard installed=$dashboard: left as it is")
+        }
         setHeld(app, false)
     }
 
@@ -589,6 +596,10 @@ internal object GeelyClusterMap {
         Log.i(TAG, "cluster map window closed")
     }
 
+    /** mSpeed keeps map mode itself, so a leftover mode 3 may be its own. */
+    private fun dashboardInstalled(app: Context): Boolean =
+        runCatching { app.packageManager.getPackageInfo(DASHBOARD_PACKAGE, 0) }.isSuccess
+
     private fun naviMode(app: Context): Int? =
         runCatching { Settings.Global.getInt(app.contentResolver, NAVI_MODE_SETTING) }.getOrNull()
 
@@ -653,6 +664,14 @@ internal fun cachedAvailability(known: Boolean?, checkedAt: Long, now: Long): Bo
     known == false && now - checkedAt < RECHECK_MILLIS -> false
     else -> null
 }
+
+/**
+ * Whether a killed run's map mode is given back at the next start. Not when a cluster dashboard (mSpeed) is
+ * installed: it holds mode 3 itself and a switch to the stock view would blank it. Not when the cluster is
+ * already in another mode. An unreadable mode counts as still held.
+ */
+internal fun staleMapNeedsRelease(mode: Int?, dashboardInstalled: Boolean): Boolean =
+    !dashboardInstalled && (mode == null || mode == EcarxDim.NAVI_MODE_FULL)
 
 /** A rectangle of display 2, in its pixels (1920x1080). */
 internal data class HudRect(val x: Int, val y: Int, val width: Int, val height: Int)
