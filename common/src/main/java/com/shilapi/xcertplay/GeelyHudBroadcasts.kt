@@ -65,6 +65,7 @@ internal object GeelyHudBroadcasts {
     private const val ARROW_BITMAP_SIZE = 128
     /** CarPlay shows this step ("towards ...") without an icon. */
     private const val PROCEED_TO_ROUTE = 11
+    private const val NO_STREET = "\u200B"
 
     private val worker by lazy { Handler(HandlerThread("diplay-geely-hud").apply { start() }.looper) }
     @Volatile private var context: Context? = null
@@ -124,7 +125,7 @@ internal object GeelyHudBroadcasts {
         val arrow = arrow(context, turn.arrow, turn.exit)
         arrow?.let { send(context, Intent(ACTION_MANEUVER).putExtra("maneuver_bitmap", it)) }
         send(context, Intent(ACTION_DISTANCE_TO_TURN).putExtra("next_text", turn.distance))
-        if (turn.road.isNotEmpty()) send(context, Intent(ACTION_STREET).putExtra("next_street", turn.road))
+        send(context, Intent(ACTION_STREET).putExtra("next_street", street(turn)))
         turn.arrival?.let { send(context, Intent(ACTION_ARRIVAL).putExtra("Arrival_text", it)) }
         turn.remainingDistance?.let { send(context, Intent(ACTION_REMAINING_DISTANCE).putExtra("Distance_text", it)) }
         turn.remainingTime?.let { send(context, Intent(ACTION_REMAINING_TIME).putExtra("Time_text", it)) }
@@ -145,6 +146,12 @@ internal object GeelyHudBroadcasts {
         }
         context.sendBroadcast(update.setPackage(MSPEED_PACKAGE))
     }
+
+    /**
+     * The street line for MConfig+. It keeps the previous turn's street for a few seconds when none follows, and
+     * ignores an empty one or a space, so a turn without a street sends a zero-width space (tried on the car).
+     */
+    internal fun street(turn: GeelyHudTurn): String = turn.road.ifEmpty { NO_STREET }
 
     /** What is left of the route, as MConfig+ joins it for `subtext`: "5,0 км • 14 мин • 11:49". */
     internal fun progress(turn: GeelyHudTurn): String =

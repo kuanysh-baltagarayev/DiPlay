@@ -93,4 +93,10 @@ class GeelyHudBroadcastsTest {
         assertEquals("10 км", turn(9_960, 600).distance)
         assertEquals("1 мин", turn(100, 20).remainingTime)
     }
+
+    @Test fun aTurnWithoutAStreetSendsAZeroWidthSpaceToClearThePreviousOne() {
+        val turn = GeelyHudTurn(0, null, "500 м", "", null, null, null)
+        assertEquals("\u200B", GeelyHudBroadcasts.street(turn))
+        assertEquals("ул. Абая", GeelyHudBroadcasts.street(turn.copy(road = "ул. Абая")))
+    }
 }
