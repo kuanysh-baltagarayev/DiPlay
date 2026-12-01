@@ -43,7 +43,7 @@ internal object EcarxDim {
                 val dimMenu = dimMenu(app)
                 Class.forName(DIM_MENU).getMethod("switchNaviMode", Int::class.javaPrimitiveType).invoke(dimMenu, mode)
             }.onFailure { Log.w(TAG, "switchNaviMode($mode) failed", it) }.isSuccess
-            main.postDelayed({ message(app) }, MESSAGE_DELAY_MILLIS)
+            if (dimMessageDue(switched)) main.postDelayed({ message(app) }, MESSAGE_DELAY_MILLIS)
             Log.i(TAG, "cluster ${if (show) "shows display 2" else "back to its stock view"}: naviMode $mode switched=$switched")
         }
     }
@@ -68,3 +68,6 @@ internal object EcarxDim {
         }.onFailure { Log.w(TAG, "DIM message (2,8,8,{1}) failed", it) }
     }
 }
+
+/** The DIM message follows only a mode switch that worked: without a switch it leaves the cluster black. */
+internal fun dimMessageDue(switched: Boolean): Boolean = switched
