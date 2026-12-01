@@ -46,11 +46,21 @@ class GeelyClusterMapLayoutTest {
         assertFalse(mconfigVersionAtLeast("test", 48, 3))
     }
 
-    @Test fun aLeftoverMapModeIsGivenBackOnlyWhenNoDashboardMayOwnIt() {
-        assertTrue(staleMapNeedsRelease(EcarxDim.NAVI_MODE_FULL, dashboardInstalled = false))
-        assertTrue(staleMapNeedsRelease(null, dashboardInstalled = false))
-        assertFalse(staleMapNeedsRelease(EcarxDim.NAVI_MODE_FULL, dashboardInstalled = true))
-        assertFalse(staleMapNeedsRelease(EcarxDim.NAVI_MODE_OFF, dashboardInstalled = false))
+    @Test fun aLeftoverMapModeIsGivenBackOnlyWhenNoDashboardDrawsThere() {
+        assertTrue(staleMapNeedsRelease(EcarxDim.NAVI_MODE_FULL, dashboardDraws = false))
+        assertTrue(staleMapNeedsRelease(null, dashboardDraws = false))
+        assertFalse(staleMapNeedsRelease(EcarxDim.NAVI_MODE_FULL, dashboardDraws = true))
+        assertFalse(staleMapNeedsRelease(EcarxDim.NAVI_MODE_FULL, dashboardDraws = null))
+        assertFalse(staleMapNeedsRelease(EcarxDim.NAVI_MODE_OFF, dashboardDraws = false))
+    }
+
+    @Test fun theDashboardDrawsWhenItsClusterWindowIsListed() {
+        val other = "  Window #0 Window{1a2b3c u0 StatusBar}:"
+        assertEquals(true, dashboardDraws("$other\n  Window #1 Window{a191a21 u0 MonjaroCluster}:"))
+        assertEquals(false, dashboardDraws(other))
+        assertNull(dashboardDraws(""))
+        assertNull(dashboardDraws("/system/bin/sh: dumpsys: not found"))
+        assertNull(dashboardDraws(null))
     }
 
     @Test fun theDimMessageFollowsOnlyAWorkingModeSwitch() {
