@@ -24,10 +24,13 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.core.content.ContextCompat
+import com.shilapi.xcertplay.adb.AdbKeys
+import com.shilapi.xcertplay.adb.LocalAdb
 import com.shilapi.xcertplay.airplay.CarPlayClusterDisplay
 import com.shilapi.xcertplay.glance.CarPlayGlance
 import com.shilapi.xcertplay.hud.BydNavigationOutputs
 import com.shilapi.xcertplay.hud.ClusterTurnGuidance
+import kotlin.concurrent.thread
 
 /**
  * CarPlay's dashboard map (stream 111) on the Geely/ECARX instrument cluster. Display 2 (1920x1080)
@@ -118,6 +121,7 @@ internal object GeelyClusterMap {
     /** Set while DiPlay holds the cluster in map mode, so a killed process is undone at the next start. */
     private const val KEY_HELD = "dim_held"
     private const val DASHBOARD_PACKAGE = "ru.stellar.mspeed"
+    private const val DASHBOARD_WINDOWS_COMMAND = "dumpsys window windows | grep -E 'Window #|MonjaroCluster'"
     /** ECARX names every extra display "HDMI", so the canvas that reaches the cluster is found by id. */
     private const val DISPLAY_ID = 2
     /** BYD's own cluster display; DiPlay's BYD cluster output owns those head units. */
@@ -408,19 +412,41 @@ internal object GeelyClusterMap {
         Log.i(TAG, "cluster map window $old -> $next; the stream size follows at the next connection")
     }
 
-    /** A process killed while it held the cluster leaves it on display 2's last frame or black. */
+    /**
+     * A process killed while it held the cluster leaves it on display 2's last frame or black. With mSpeed
+     * installed, mode 3 may be mSpeed's own, so its cluster window is looked for first, off the main thread.
+     */
     private fun releaseStale(app: Context) {
         if (!app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_HELD, false)) return
+        if (!dashboardInstalled(app)) return finishStale(app, dashboardDraws = false)
+        thread(name = "diplay-geely-cluster-stale") {
+            val draws = dashboardDraws(dashboardWindows(app))
+            main.post { finishStale(app, draws) }
+        }
+    }
+
+    /** [dashboardDraws] is null when it could not be asked: the note is then kept for the next start. */
+    private fun finishStale(app: Context, dashboardDraws: Boolean?) {
+        // A window opened meanwhile that switched the cluster itself keeps its own note until it closes.
+        if (ownsDim || !app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_HELD, false)) return
         val mode = naviMode(app)
-        val dashboard = dashboardInstalled(app)
-        if (staleMapNeedsRelease(mode, dashboard)) {
+        if (!staleMapNeedsRelease(mode, dashboardDraws)) {
+            Log.i(TAG, "a previous run held the cluster; naviMode $mode, dashboard draws=$dashboardDraws: left as it is")
+            if (dashboardDraws != null) setHeld(app, false)
+        } else if (root != null && !activeHud) {
+            Log.i(TAG, "a previous run left the cluster in map mode; the open map window takes it over")
+            ownsDim = true
+        } else {
             Log.i(TAG, "a previous run left the cluster in map mode (naviMode $mode); giving it back")
             EcarxDim.switch(app, false)
-        } else {
-            Log.i(TAG, "a previous run held the cluster; naviMode $mode, cluster dashboard installed=$dashboard: left as it is")
+            setHeld(app, false)
         }
-        setHeld(app, false)
     }
+
+    /** The window list from the head unit's own ADB, or null when it cannot be asked. */
+    private fun dashboardWindows(app: Context): String? =
+        runCatching { LocalAdb(AdbKeys.load(app)).use { it.shell(DASHBOARD_WINDOWS_COMMAND) } }
+            .onFailure { Log.w(TAG, "cannot look for the dashboard's window", it) }.getOrNull()
 
     /** The turn card DiPlay draws over the dashboard map, as on the other cluster outputs. */
     fun setTurnCard(guidance: ClusterTurnGuidance?, x: Int, y: Int, size: Int, opacity: Int, night: Boolean) {
@@ -591,7 +617,8 @@ internal object GeelyClusterMap {
                 ownSwitchAt = SystemClock.elapsedRealtime()
                 EcarxDim.switch(app, false)
             }
-            setHeld(app, false)
+            // A window that left the mode alone must not drop the note of a killed run still waiting for it.
+            if (owned) setHeld(app, false)
         }
         Log.i(TAG, "cluster map window closed")
     }
@@ -666,12 +693,19 @@ internal fun cachedAvailability(known: Boolean?, checkedAt: Long, now: Long): Bo
 }
 
 /**
- * Whether a killed run's map mode is given back at the next start. Not when a cluster dashboard (mSpeed) is
- * installed: it holds mode 3 itself and a switch to the stock view would blank it. Not when the cluster is
- * already in another mode. An unreadable mode counts as still held.
+ * Whether a killed run's map mode is given back at the next start. Not while a cluster dashboard draws there:
+ * it holds mode 3 itself and a switch to the stock view would blank it. Not when it could not be asked
+ * ([dashboardDraws] null), nor when the cluster is already in another mode. An unreadable mode counts as held.
  */
-internal fun staleMapNeedsRelease(mode: Int?, dashboardInstalled: Boolean): Boolean =
-    !dashboardInstalled && (mode == null || mode == EcarxDim.NAVI_MODE_FULL)
+internal fun staleMapNeedsRelease(mode: Int?, dashboardDraws: Boolean?): Boolean =
+    dashboardDraws == false && (mode == null || mode == EcarxDim.NAVI_MODE_FULL)
+
+/**
+ * Whether mSpeed's cluster window is in [windows], the filtered `dumpsys window windows`; null when that is
+ * no window list. Its process is no sign: the accessibility service keeps it running without a cluster.
+ */
+internal fun dashboardDraws(windows: String?): Boolean? =
+    windows?.takeIf { "Window #" in it }?.contains(" MonjaroCluster}")
 
 /** A rectangle of display 2, in its pixels (1920x1080). */
 internal data class HudRect(val x: Int, val y: Int, val width: Int, val height: Int)
