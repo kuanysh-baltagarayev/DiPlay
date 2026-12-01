@@ -45,4 +45,9 @@ class GeelyClusterMapLayoutTest {
         assertFalse(mconfigVersionAtLeast(null, 48, 3))
         assertFalse(mconfigVersionAtLeast("test", 48, 3))
     }
+
+    @Test fun theDimMessageFollowsOnlyAWorkingModeSwitch() {
+        assertTrue(dimMessageDue(true))
+        assertFalse(dimMessageDue(false))
+    }
 }
