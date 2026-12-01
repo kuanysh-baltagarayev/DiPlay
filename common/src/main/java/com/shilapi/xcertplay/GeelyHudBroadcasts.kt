@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
@@ -30,6 +31,8 @@ internal data class GeelyHudTurn(
     val arrival: String?,
     val remainingDistance: String?,
     val remainingTime: String?,
+    /** The head unit's own ECARX arrow (`ic_turn_<id>` of `com.ecarx.hud`), or null to draw [arrow]. */
+    val stockArrow: Int? = null,
 )
 
 /**
@@ -65,13 +68,18 @@ internal object GeelyHudBroadcasts {
     private const val ARROW_BITMAP_SIZE = 128
     /** CarPlay shows this step ("towards ...") without an icon. */
     private const val PROCEED_TO_ROUTE = 11
+    /** The head unit's HUD app, whose `ic_turn_101..192` are ECARX's own turn arrows. */
+    private const val STOCK_HUD_PACKAGE = "com.ecarx.hud"
     private const val NO_STREET = "\u200B"
 
     private val worker by lazy { Handler(HandlerThread("diplay-geely-hud").apply { start() }.looper) }
     @Volatile private var context: Context? = null
     private var sent: GeelyHudTurn? = null // worker thread
     private var sentAt = 0L // worker thread
-    private var arrowKey: Pair<Int, Int?>? = null // worker thread
+    private var arrowKey: Triple<Int, Int?, Int?>? = null // worker thread
+    private var stockContext: Context? = null // worker thread
+    private var stockFailureLogged = false // worker thread
+    private val stockMissing = HashSet<Int>() // worker thread: ids already logged as missing
     private var arrowBitmap: Bitmap? = null // worker thread
     private var arrowPng: ByteArray? = null // worker thread
 
@@ -122,7 +130,7 @@ internal object GeelyHudBroadcasts {
     }
 
     private fun sendTurn(context: Context, turn: GeelyHudTurn) {
-        val arrow = arrow(context, turn.arrow, turn.exit)
+        val arrow = arrow(context, turn.arrow, turn.exit, turn.stockArrow)
         arrow?.let { send(context, Intent(ACTION_MANEUVER).putExtra("maneuver_bitmap", it)) }
         send(context, Intent(ACTION_DISTANCE_TO_TURN).putExtra("next_text", turn.distance))
         send(context, Intent(ACTION_STREET).putExtra("next_street", street(turn)))
@@ -168,6 +176,7 @@ internal object GeelyHudBroadcasts {
         return GeelyHudTurn(
             arrow = if (proceed) 0 else NavigationWidgetUpdater.arrow(type, glance.drivingSide),
             exit = (type - 27).takeIf { type in 28..46 },
+            stockArrow = if (proceed) null else stockArrow(type, glance.drivingSide),
             // Always a distance: MConfig+ shows no navigation until it has one, and ignores an empty one.
             distance = distance(context, glance.distanceMeters.toLong()),
             road = withThen(glance.road, glance.nextManeuverType?.let(::word).orEmpty()),
@@ -180,16 +189,19 @@ internal object GeelyHudBroadcasts {
     }
 
     // A blank bitmap for no arrow, so MConfig+ does not keep showing the previous one.
-    private fun arrow(context: Context, res: Int, exit: Int?): Bitmap? {
-        if (arrowKey == res to exit) return arrowBitmap
+    private fun arrow(context: Context, res: Int, exit: Int?, stock: Int?): Bitmap? {
+        val key = Triple(res, exit, stock)
+        if (arrowKey == key) return arrowBitmap
         val bitmap = Bitmap.createBitmap(ARROW_BITMAP_SIZE, ARROW_BITMAP_SIZE, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        if (res != 0) {
-            val drawable = ContextCompat.getDrawable(context, res)?.mutate() ?: return null
-            drawable.setBounds(0, 0, ARROW_BITMAP_SIZE, ARROW_BITMAP_SIZE)
-            drawable.draw(canvas)
+        val own = stock?.let { stockDrawable(context, it) }
+        val drawable = own ?: if (res != 0) ContextCompat.getDrawable(context, res)?.mutate() ?: return null else null
+        drawable?.let {
+            it.setBounds(0, 0, ARROW_BITMAP_SIZE, ARROW_BITMAP_SIZE)
+            it.draw(canvas)
         }
-        if (exit != null) {
+        // The stock roundabout arrows 121-140 carry the exit number themselves.
+        if (exit != null && !(own != null && stockShowsExit(stock))) {
             val badge = ARROW_BITMAP_SIZE * 0.42f
             val cx = ARROW_BITMAP_SIZE - badge / 2f
             val cy = ARROW_BITMAP_SIZE - badge / 2f
@@ -202,11 +214,32 @@ internal object GeelyHudBroadcasts {
             }
             canvas.drawText(exit.toString(), cx, cy - (text.descent() + text.ascent()) / 2f, text)
         }
-        arrowKey = res to exit
+        // A stock arrow that could not be loaded is asked for again at the next tick.
+        arrowKey = key.takeUnless { stock != null && own == null }
         arrowBitmap = bitmap
         arrowPng = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
         return bitmap
     }
+
+    /**
+     * The arrow the head unit's own HUD app draws, loaded from the installed `com.ecarx.hud` so its pictures are
+     * not copied here; null where that app or that arrow is missing (then DiPlay's own arrow is drawn).
+     */
+    private fun stockDrawable(context: Context, id: Int): Drawable? = runCatching {
+        val hud = stockContext ?: context.createPackageContext(STOCK_HUD_PACKAGE, 0).also { stockContext = it }
+        val res = hud.resources.getIdentifier("ic_turn_$id", "drawable", STOCK_HUD_PACKAGE)
+        if (res == 0) {
+            if (stockMissing.add(id)) Log.w(TAG, "no stock HUD arrow ic_turn_$id, drawing DiPlay's own")
+            null
+        } else {
+            hud.resources.getDrawable(res, null)?.mutate()
+        }
+    }.onFailure {
+        // The HUD app may have been updated: build its context again next time.
+        stockContext = null
+        if (!stockFailureLogged) Log.w(TAG, "stock HUD arrows unavailable, drawing DiPlay's own", it)
+        stockFailureLogged = true
+    }.getOrNull()
 
     private fun withThen(road: String, then: String): String = when {
         then.isEmpty() -> road
@@ -216,6 +249,38 @@ internal object GeelyHudBroadcasts {
 
     // MConfig+ is Russian-speaking; other languages get English.
     private fun russian(): Boolean = Locale.getDefault().language in setOf("ru", "uk", "kk", "be")
+
+    /**
+     * ECARX's own arrow (`ic_turn_<id>` of `com.ecarx.hud`) for Apple's RouteGuidanceManeuverType; null where it
+     * has none. [drivingSide] 1 = left-hand traffic: U-turns to the right, roundabouts clockwise.
+     */
+    internal fun stockArrow(type: Int, drivingSide: Int): Int? {
+        val leftHand = drivingSide == 1
+        return when (type) {
+            0, 3, 5, 9, 51 -> 109
+            1, 20 -> 102
+            2, 21 -> 103
+            49, 52 -> 104
+            50, 53 -> 105
+            47 -> 106
+            48 -> 107
+            13 -> 147
+            14 -> 148
+            22 -> 151
+            23 -> 152
+            8 -> if (leftHand) 151 else 152
+            4, 18, 19, 26 -> if (leftHand) 119 else 108
+            6, 7 -> 183
+            in 28..37 -> (if (leftHand) 130 else 120) + (type - 27)
+            in 38..46 -> 183
+            10, 12, 24, 25, 27 -> 115
+            15, 16, 17 -> 184
+            else -> null
+        }
+    }
+
+    /** The stock roundabout arrows 121-140 show the exit number, so no badge is drawn on them. */
+    internal fun stockShowsExit(stock: Int?): Boolean = stock != null && stock in 121..140
 
     /** Short name of Apple's RouteGuidanceManeuverType for the "then" hint; empty when it adds nothing. */
     fun word(type: Int): String = when (type) {

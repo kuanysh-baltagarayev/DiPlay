@@ -99,4 +99,28 @@ class GeelyHudBroadcastsTest {
         assertEquals("\u200B", GeelyHudBroadcasts.street(turn))
         assertEquals("ул. Абая", GeelyHudBroadcasts.street(turn.copy(road = "ул. Абая")))
     }
+
+    @Test fun carPlayManeuversPickTheHeadUnitsOwnArrows() {
+        val hud = GeelyHudBroadcasts
+        assertEquals(102, hud.stockArrow(1, 0))
+        assertEquals(103, hud.stockArrow(2, 0))
+        assertEquals(109, hud.stockArrow(3, 0))
+        assertEquals(106, hud.stockArrow(47, 0))
+        assertEquals(105, hud.stockArrow(50, 0))
+        assertEquals(108, hud.stockArrow(4, 0))
+        assertEquals(119, hud.stockArrow(4, 1))
+        assertEquals(115, hud.stockArrow(12, 0))
+        assertNull(hud.stockArrow(99, 0))
+    }
+
+    @Test fun roundaboutExitsUpToTenUseTheNumberedStockArrowsOfTheTrafficSide() {
+        val hud = GeelyHudBroadcasts
+        assertEquals(121, hud.stockArrow(28, 0))
+        assertEquals(130, hud.stockArrow(37, 0))
+        assertEquals(133, hud.stockArrow(30, 1))
+        assertEquals(183, hud.stockArrow(38, 0))
+        assertEquals(true, hud.stockShowsExit(123))
+        assertEquals(false, hud.stockShowsExit(183))
+        assertEquals(false, hud.stockShowsExit(null))
+    }
 }
