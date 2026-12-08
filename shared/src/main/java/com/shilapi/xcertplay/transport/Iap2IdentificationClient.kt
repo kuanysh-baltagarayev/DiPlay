@@ -58,6 +58,10 @@ data class Iap2IdentificationConfig(
     val chargingConnectors: EvChargingConnectors = EvChargingConnectors.CCS2_TYPE2,
     /** Also offer wheel speed ($PASCD) in the location component; needs [locationInformationEnabled]. */
     val vehicleSpeedEnabled: Boolean = false,
+    /** Also offer the head unit's gyroscope ($PAGCD); needs [locationInformationEnabled]. */
+    val vehicleGyroEnabled: Boolean = false,
+    /** Also offer the head unit's accelerometer ($PAACD); needs [locationInformationEnabled]. */
+    val vehicleAccelerometerEnabled: Boolean = false,
 ) {
     constructor(
         name: String,
@@ -130,10 +134,16 @@ internal fun Iap2IdentificationConfig.forWirelessLink(
             locationInformationEnabled = false,
             vehicleStatusEnabled = false,
             vehicleSpeedEnabled = false,
+            vehicleGyroEnabled = false,
+            vehicleAccelerometerEnabled = false,
         )
         Iap2WirelessLinkRole.RUNTIME_TUNNEL -> wirelessConfig
     }
 }
+
+/** The same identification without the vehicle gyroscope and accelerometer. */
+internal fun Iap2IdentificationConfig.withoutVehicleMotion(): Iap2IdentificationConfig =
+    copy(vehicleGyroEnabled = false, vehicleAccelerometerEnabled = false)
 
 /** Identification failures distinguished from the underlying iAP2 transport failure. */
 sealed class Iap2IdentificationException(message: String) : IOException(message) {
@@ -211,18 +221,28 @@ class Iap2IdentificationClient(private val session: Iap2Session) {
             }
 
             var omitted: Set<Int>? = null
+            var identity = config
             while (true) {
                 val frame = recv(remainingMillis(deadlineNanos))
                     ?: throw IphoneUsbException.TimedOut("Timed out waiting for iAP2 identification")
                 when (frame.messageId) {
-                    START_IDENTIFICATION -> send(identificationInformation(config, omitted.orEmpty()), remainingMillis(deadlineNanos))
+                    START_IDENTIFICATION -> send(identificationInformation(identity, omitted.orEmpty()), remainingMillis(deadlineNanos))
                     IDENTIFICATION_ACCEPTED -> return
                     IDENTIFICATION_REJECTED -> {
                         val rejection = identificationRejection(frame)
+                        // The vehicle gyroscope and accelerometer are not in Apple's public spec: if the iPhone
+                        // refuses the location component that offers them, it is offered once more without them.
+                        val withoutMotion = identity.withoutVehicleMotion()
+                        if (LOCATION_INFORMATION_COMPONENT in rejection.parameterIds && withoutMotion != identity) {
+                            identity = withoutMotion
+                            onProgress("iap2 identification retry without vehicle gyro/accelerometer")
+                            send(identificationInformation(identity, omitted.orEmpty()), remainingMillis(deadlineNanos))
+                            continue
+                        }
                         if (omitted != null) throw rejection
                         omitted = rejection.omittableMessages() ?: throw rejection
                         onProgress("iap2 identification retry without unsupported messages ${omitted.sorted().hexadecimalIds()}")
-                        send(identificationInformation(config, omitted), remainingMillis(deadlineNanos))
+                        send(identificationInformation(identity, omitted), remainingMillis(deadlineNanos))
                     }
                     else -> throw Iap2IdentificationException.UnexpectedMessage(frame.messageId)
                 }
@@ -230,6 +250,8 @@ class Iap2IdentificationClient(private val session: Iap2Session) {
         }
 
         const val START_IDENTIFICATION = 0x1d00
+        /** IdentificationInformation parameter of the LocationInformation component. */
+        private const val LOCATION_INFORMATION_COMPONENT = 22
         const val IDENTIFICATION_INFORMATION = 0x1d01
         const val IDENTIFICATION_ACCEPTED = 0x1d02
         const val IDENTIFICATION_REJECTED = 0x1d03
@@ -385,6 +407,8 @@ class Iap2IdentificationClient(private val session: Iap2Session) {
                         void(17)
                         void(18)
                         if (config.vehicleSpeedEnabled) void(20)
+                        if (config.vehicleGyroEnabled) void(VehicleMotionNmea.IDENTIFICATION_GYRO)
+                        if (config.vehicleAccelerometerEnabled) void(VehicleMotionNmea.IDENTIFICATION_ACCELEROMETER)
                     }
                 }
                 group(30) {

@@ -126,6 +126,7 @@ import com.shilapi.xcertplay.transport.BluetoothLinkCheck
 import com.shilapi.xcertplay.transport.BluetoothRadioCheck
 import com.shilapi.xcertplay.transport.IphoneUsbMatcher
 import com.shilapi.xcertplay.transport.UsbDeviceId
+import com.shilapi.xcertplay.transport.VehicleMotionLocationProvider
 import com.shilapi.xcertplay.transport.VehicleSpeedLocationProvider
 import java.io.File
 import java.text.SimpleDateFormat
@@ -217,6 +218,8 @@ open class CarPlayHostActivity : ComponentActivity() {
             chargingConnectors = com.shilapi.xcertplay.hud.BydOutputSettings.chargingConnectors(this),
             vehicleSpeedEnabled = locationReportingEnabled &&
                 (com.shilapi.xcertplay.hud.BydOutputSettings.wheelSpeedToIphoneActive(this) || EcarxWheelSpeed.present()),
+            vehicleGyroEnabled = locationReportingEnabled && EcarxWheelSpeed.present() && GeelyImu.offered(this),
+            vehicleAccelerometerEnabled = locationReportingEnabled && EcarxWheelSpeed.present() && GeelyImu.offered(this),
         ),
         label = "DiPlay",
         hostName = "diplay-" + DiPlayBootstrap.deviceId(airPlayIdentity).replace(":", "").lowercase(),
@@ -5840,7 +5843,16 @@ open class CarPlayHostActivity : ComponentActivity() {
                         if (EcarxWheelSpeed.hasGps(this)) AndroidCarPlayLocationProvider(this) else EcarxWheelSpeed.NoPosition,
                         EcarxWheelSpeed.attach(applicationContext),
                         log = ::appendLog,
-                    )
+                    ).let { speed ->
+                        // Geely: the head unit's gyroscope and accelerometer, recorded and, once set up, offered.
+                        if (GeelyImu.available(this)) {
+                            val motion = GeelyImu.attach(applicationContext) // loads the saved axes before they are logged
+                            appendLog(GeelyImu.describe(this))
+                            VehicleMotionLocationProvider(speed, motion, log = ::appendLog)
+                        } else {
+                            speed
+                        }
+                    }
                 config.identification.vehicleSpeedEnabled -> VehicleSpeedLocationProvider(
                     AndroidCarPlayLocationProvider(this),
                     com.shilapi.xcertplay.hud.BydNavigationOutputs.wheelSpeed(applicationContext),
