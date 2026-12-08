@@ -33,8 +33,10 @@ import java.util.Locale
  *
  * `am broadcast -a com.shilapi.xcertplay.GEELY_IMU -p com.shihab.diplay --ez on true --es axes x,y,z`
  *
- * offers both sensors from the next connection. `axes` names, for the X, Y and Z sent to the iPhone,
- * the Android axis each comes from, with an optional minus (for example `-y,x,z`). `--ez on false`
+ * offers both sensors from the next connection. `axes` says how the X (forward), Y (left) and Z (up) sent
+ * to the iPhone are made from the Android axes ([AxisMapping]): axis names such as `-y,x,z`, or for a
+ * unit mounted at an angle three rows of numbers, in quotes (`--es axes 'a,b,c;d,e,f;g,h,i'`: the shell
+ * would end the command at the first `;`). `--ez on false`
  * turns it off again. Only `adb shell` (or root) may send it ([GeelyClusterMap.SHELL_ONLY]).
  */
 internal object GeelyImu : VehicleMotionSource {
@@ -93,7 +95,8 @@ internal object GeelyImu : VehicleMotionSource {
         val axes = intent.getStringExtra("axes")
         val parsed = axes?.let(AxisMapping::parse)
         if (axes != null && parsed == null) {
-            Log.w(TAG, "axes '$axes' ignored: three of x, y, z, each once, optionally with a minus")
+            Log.w(TAG, "axes '$axes' ignored: three of x, y, z, each once, optionally with a minus, " +
+                "or three unit rows at right angles, right-handed, separated by ';'")
         }
         val on = if (intent.hasExtra("on")) intent.getBooleanExtra("on", false) else prefs(app).getBoolean(KEY_ON, false)
         val editor = prefs(app).edit().putBoolean(KEY_ON, on)
@@ -330,33 +333,68 @@ internal object GeelyImu : VehicleMotionSource {
 }
 
 /**
- * Which Android axis, and with which sign, becomes each of the X, Y and Z sent to the iPhone, written as
- * `x,y,z` or for example `-y,x,z`.
+ * How the X, Y and Z sent to the iPhone are made from the Android axes: each is one row of a rotation,
+ * the direction of that axis in Android's coordinates. Written either as three axis names (`x,y,z`,
+ * `-z,x,-y`: an axis-aligned unit) or, for a unit mounted at an angle, as three rows of three numbers
+ * separated by `;` (`-0.062,-0.447,-0.892;0.998,-0.040,-0.050;-0.013,-0.894,0.448`). The rows are
+ * normalised and must be at right angles to each other and right-handed.
  */
-internal class AxisMapping private constructor(private val source: IntArray, private val sign: DoubleArray) {
-    fun apply(x: Double, y: Double, z: Double): DoubleArray {
-        val raw = doubleArrayOf(x, y, z)
-        return DoubleArray(3) { raw[source[it]] * sign[it] }
+internal class AxisMapping private constructor(private val rows: Array<DoubleArray>) {
+    fun apply(x: Double, y: Double, z: Double): DoubleArray =
+        DoubleArray(3) { rows[it][0] * x + rows[it][1] * y + rows[it][2] * z }
+
+    override fun toString(): String {
+        val names = rows.map { row ->
+            val axis = row.indexOfFirst { it == 1.0 || it == -1.0 }
+            if (axis < 0 || row.count { it != 0.0 } != 1) return@map null
+            (if (row[axis] < 0) "-" else "") + "xyz"[axis]
+        }
+        if (names.all { it != null }) return names.joinToString(",")
+        return rows.joinToString(";") { row -> row.joinToString(",") { String.format(Locale.US, "%.4f", it) } }
     }
 
-    override fun toString(): String =
-        (0..2).joinToString(",") { (if (sign[it] < 0) "-" else "") + "xyz"[source[it]] }
-
     companion object {
-        fun parse(text: String): AxisMapping? {
+        /** How far from a right angle (as a cosine) and from a unit length the given rows may be. */
+        private const val TOLERANCE = 0.05
+
+        fun parse(text: String): AxisMapping? =
+            if (';' in text) parseRows(text) else parseNames(text)
+
+        private fun parseNames(text: String): AxisMapping? {
             val parts = text.split(',').map { it.trim().lowercase(Locale.US) }
             if (parts.size != 3) return null
-            val source = IntArray(3)
-            val sign = DoubleArray(3)
+            val rows = Array(3) { DoubleArray(3) }
+            val used = HashSet<Int>()
             for ((index, part) in parts.withIndex()) {
                 val negative = part.startsWith("-")
                 val axis = "xyz".indexOf(part.removePrefix("-").removePrefix("+").singleOrNull() ?: return null)
-                if (axis < 0) return null
-                source[index] = axis
-                sign[index] = if (negative) -1.0 else 1.0
+                if (axis < 0 || !used.add(axis)) return null
+                rows[index][axis] = if (negative) -1.0 else 1.0
             }
-            if (source.toSet().size != 3) return null
-            return AxisMapping(source, sign)
+            // Axis names may mirror (an odd number of minus signs): only rows of numbers are held to right-handedness.
+            return AxisMapping(rows)
         }
+
+        private fun parseRows(text: String): AxisMapping? {
+            val parts = text.split(';')
+            if (parts.size != 3) return null
+            val rows = Array(3) { index ->
+                val numbers = parts[index].split(',').map { it.trim().toDoubleOrNull() ?: return null }
+                if (numbers.size != 3 || numbers.any { !it.isFinite() }) return null
+                val length = Math.sqrt(numbers.sumOf { it * it })
+                if (kotlin.math.abs(length - 1.0) > TOLERANCE) return null
+                DoubleArray(3) { numbers[it] / length }
+            }
+            for (i in 0..2) for (j in i + 1..2) if (kotlin.math.abs(dot(rows[i], rows[j])) > TOLERANCE) return null
+            if (determinant(rows) <= 0) return null
+            return AxisMapping(rows)
+        }
+
+        private fun dot(a: DoubleArray, b: DoubleArray) = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+        private fun determinant(m: Array<DoubleArray>): Double =
+            m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
+                m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
+                m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
     }
 }
