@@ -19,9 +19,8 @@ import kotlin.math.roundToInt
  *
  * Off by default. `am broadcast -a com.shilapi.xcertplay.GEELY_VEHICLE_STATUS -p com.shihab.diplay --ez on true`
  * declares it from the next connection; optional extras: `--ei fuel_low 20` (percent of the tank),
- * `--ei range_low 100` (km), `--ei tank 0` (litres in the tank when full, when the fuel sensor reads litres;
- * 0 = it reads percent) and `--es warn on|off|auto` (forces the warning for a test; not saved, back to auto
- * when DiPlay restarts). Only `adb shell` (or root) may send it ([GeelyClusterMap.SHELL_ONLY]).
+ * `--ei range_low 100` (km), `--ei tank 60` (the tank in litres; 0 = the Monjaro's 60 l) and
+ * `--es warn on|off|auto` (forces the warning for a test; not saved, back to auto when DiPlay restarts). Only `adb shell` (or root) may send it ([GeelyClusterMap.SHELL_ONLY]).
  */
 internal object GeelyVehicleStatus : VehicleStatusProvider {
     private const val TAG = "DiPlay-GeelyVehicleStatus"
@@ -33,7 +32,8 @@ internal object GeelyVehicleStatus : VehicleStatusProvider {
     private const val KEY_TANK = "tank"
     private const val DEFAULT_FUEL_LOW_PERCENT = 20
     private const val DEFAULT_RANGE_LOW_KM = 100
-    private const val SENSOR_FUEL = 1050112 // raw / 100
+    /** Millilitres: 41800 with the tank about 3/4 full, while the car's own fill level read 70 %. */
+    private const val SENSOR_FUEL = 1050112
     private const val SENSOR_TEMPERATURE_AMBIENT = 1051392 // °C
     /** SENSOR_TYPE_ENDURANCE_MILEAGE_FUEL, km. */
     private const val SENSOR_RANGE = 1054720
@@ -96,7 +96,7 @@ internal object GeelyVehicleStatus : VehicleStatusProvider {
         prefs.edit().putBoolean(KEY_ON, on).putInt(KEY_FUEL_LOW, fuelLow).putInt(KEY_RANGE_LOW, rangeLow)
             .putInt(KEY_TANK, tank).apply()
         Log.i(TAG, "vehicle status to the iPhone ${if (on) "on" else "off"} (from the next connection), " +
-            "low below $fuelLow % or $rangeLow km, tank ${if (tank == 0) "sensor in percent" else "$tank l"}, " +
+            "low below $fuelLow % or $rangeLow km, tank ${geelyTankLitres(tank)} l, " +
             "warning ${forcedWarning?.let { if (it) "forced on" else "forced off" } ?: "auto"}")
         worker.post { read() }
     }
@@ -137,15 +137,20 @@ internal object GeelyVehicleStatus : VehicleStatusProvider {
 }
 
 /**
- * The fuel left in percent of the tank: the sensor's raw value over 100 is percent, or litres when
- * [tankLitres] is set. Nothing for a value that cannot be a fill level.
+ * The fuel left in percent of the tank: the sensor reads millilitres (checked on a Monjaro against the
+ * car's own fill level, 2026-12-09). Nothing for a value that cannot be a fill level.
  */
 internal fun geelyFuelPercent(raw: Float?, tankLitres: Int): Double? {
     if (raw == null || !raw.isFinite()) return null
-    val value = raw / 100.0
-    val percent = if (tankLitres > 0) value * 100.0 / tankLitres else value
+    val percent = raw / 1000.0 * 100.0 / geelyTankLitres(tankLitres)
     return percent.takeIf { it in 0.0..110.0 }
 }
+
+/** The tank in litres: as set, or the Monjaro's 60 l when it is not (0). */
+internal fun geelyTankLitres(set: Int): Int = if (set > 0) set else MONJARO_TANK_LITRES
+
+/** From the car on 2026-12-09: 41.8 l in the tank while the car's own fill level read 70 %. */
+private const val MONJARO_TANK_LITRES = 60
 
 /**
  * The low-fuel warning: on below [lowPercent] of the tank or below [lowKm] of range; once on, off only
