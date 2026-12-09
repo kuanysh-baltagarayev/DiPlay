@@ -41,7 +41,7 @@ class Iap2WiredControlClient(
         val deadlineNanos = Iap2ControlDeadline(timeoutMillis)
         val identified = identification.withVehicleStatusFrom(vehicleStatusProvider)
         if (identified.vehicleStatusEnabled != identification.vehicleStatusEnabled) {
-            onProgress("iap2 no battery reading: not declaring an electric vehicle")
+            onProgress("iap2 no vehicle reading: not declaring the vehicle (${identification.vehicleEngine})")
         }
         Iap2IdentificationClient(session).identify(identified, requireRemaining(deadlineNanos), onProgress)
         onProgress("iap2 identification accepted")

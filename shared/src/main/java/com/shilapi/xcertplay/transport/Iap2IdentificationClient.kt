@@ -7,6 +7,7 @@ import com.shilapi.xcertplay.iap2.session.Iap2Session
 import com.shilapi.xcertplay.iap2.wire.Iap2Frame
 import com.shilapi.xcertplay.iap2.wire.Iap2Parameter
 import com.shilapi.xcertplay.transport.Iap2VehicleStatus.electricVehicleComponents
+import com.shilapi.xcertplay.transport.Iap2VehicleStatus.gasolineVehicleComponents
 import java.io.IOException
 import kotlin.math.min
 
@@ -54,7 +55,9 @@ data class Iap2IdentificationConfig(
     val locationInformationEnabled: Boolean = false,
     /** Declares an electric vehicle and answers the phone's vehicle-status subscription. */
     val vehicleStatusEnabled: Boolean = false,
-    /** The charging inlets declared with [vehicleStatusEnabled]. */
+    /** What [vehicleStatusEnabled] declares: an electric vehicle (BYD) or a petrol car (Geely). */
+    val vehicleEngine: VehicleEngine = VehicleEngine.ELECTRIC,
+    /** The charging inlets declared with [vehicleStatusEnabled] for an electric vehicle. */
     val chargingConnectors: EvChargingConnectors = EvChargingConnectors.CCS2_TYPE2,
     /** Also offer wheel speed ($PASCD) in the location component; needs [locationInformationEnabled]. */
     val vehicleSpeedEnabled: Boolean = false,
@@ -144,6 +147,9 @@ internal fun Iap2IdentificationConfig.forWirelessLink(
 /** The same identification without the vehicle gyroscope and accelerometer. */
 internal fun Iap2IdentificationConfig.withoutVehicleMotion(): Iap2IdentificationConfig =
     copy(vehicleGyroEnabled = false, vehicleAccelerometerEnabled = false)
+
+private fun Iap2IdentificationConfig.offersGasolineStatus(): Boolean =
+    vehicleStatusEnabled && vehicleEngine == VehicleEngine.GASOLINE
 
 /** Identification failures distinguished from the underlying iAP2 transport failure. */
 sealed class Iap2IdentificationException(message: String) : IOException(message) {
@@ -239,6 +245,13 @@ class Iap2IdentificationClient(private val session: Iap2Session) {
                             send(identificationInformation(identity, omitted.orEmpty()), remainingMillis(deadlineNanos))
                             continue
                         }
+                        // The same for a petrol car's vehicle components, which DiPlay's BYD line never sent.
+                        if (identity.offersGasolineStatus() && rejection.parameterIds.any { it in VEHICLE_COMPONENTS }) {
+                            identity = identity.copy(vehicleStatusEnabled = false)
+                            onProgress("iap2 identification retry without the petrol car's vehicle status")
+                            send(identificationInformation(identity, omitted.orEmpty()), remainingMillis(deadlineNanos))
+                            continue
+                        }
                         if (omitted != null) throw rejection
                         omitted = rejection.omittableMessages() ?: throw rejection
                         onProgress("iap2 identification retry without unsupported messages ${omitted.sorted().hexadecimalIds()}")
@@ -252,6 +265,8 @@ class Iap2IdentificationClient(private val session: Iap2Session) {
         const val START_IDENTIFICATION = 0x1d00
         /** IdentificationInformation parameter of the LocationInformation component. */
         private const val LOCATION_INFORMATION_COMPONENT = 22
+        /** IdentificationInformation parameters VehicleInformation and VehicleStatus. */
+        private val VEHICLE_COMPONENTS = setOf(20, 21)
         const val IDENTIFICATION_INFORMATION = 0x1d01
         const val IDENTIFICATION_ACCEPTED = 0x1d02
         const val IDENTIFICATION_REJECTED = 0x1d03
@@ -399,7 +414,12 @@ class Iap2IdentificationClient(private val session: Iap2Session) {
                         void(5)
                     }
                 }
-                if (config.vehicleStatusEnabled) electricVehicleComponents(config.manufacturer, config.chargingConnectors)
+                if (config.vehicleStatusEnabled) {
+                    when (config.vehicleEngine) {
+                        VehicleEngine.ELECTRIC -> electricVehicleComponents(config.manufacturer, config.chargingConnectors)
+                        VehicleEngine.GASOLINE -> gasolineVehicleComponents(config.manufacturer)
+                    }
+                }
                 if (config.locationInformationEnabled) {
                     group(22) {
                         u16(0, 0)

@@ -127,6 +127,7 @@ import com.shilapi.xcertplay.transport.BluetoothRadioCheck
 import com.shilapi.xcertplay.transport.IphoneUsbMatcher
 import com.shilapi.xcertplay.transport.UsbDeviceId
 import com.shilapi.xcertplay.transport.VehicleMotionLocationProvider
+import com.shilapi.xcertplay.transport.VehicleEngine
 import com.shilapi.xcertplay.transport.VehicleSpeedLocationProvider
 import java.io.File
 import java.text.SimpleDateFormat
@@ -214,7 +215,9 @@ open class CarPlayHostActivity : ComponentActivity() {
             hardwareVersion = "1.0",
             carPlayUsbInterfaceNumber = 3,
             locationInformationEnabled = locationReportingEnabled,
-            vehicleStatusEnabled = com.shilapi.xcertplay.hud.BydOutputSettings.batteryToIphoneActive(this),
+            vehicleStatusEnabled = com.shilapi.xcertplay.hud.BydOutputSettings.batteryToIphoneActive(this) ||
+                geelyVehicleStatusOffered(),
+            vehicleEngine = if (geelyVehicleStatusOffered()) VehicleEngine.GASOLINE else VehicleEngine.ELECTRIC,
             chargingConnectors = com.shilapi.xcertplay.hud.BydOutputSettings.chargingConnectors(this),
             vehicleSpeedEnabled = locationReportingEnabled &&
                 (com.shilapi.xcertplay.hud.BydOutputSettings.wheelSpeedToIphoneActive(this) || EcarxWheelSpeed.present()),
@@ -5792,6 +5795,11 @@ open class CarPlayHostActivity : ComponentActivity() {
         return true
     }
 
+    /** The Geely's range and outside temperature to the iPhone: never beside a BYD's battery. */
+    private fun geelyVehicleStatusOffered(): Boolean =
+        EcarxWheelSpeed.present() && !com.shilapi.xcertplay.hud.BydOutputSettings.batteryToIphoneActive(this) &&
+            GeelyVehicleStatus.offered(this)
+
     /**
      * The Geely HUD and cluster outputs attach once their head unit is seen. At boot display 2, the ECARX
      * classes or MConfig+ may not be up yet when this screen is created, so each connection asks again;
@@ -5801,7 +5809,11 @@ open class CarPlayHostActivity : ComponentActivity() {
         GeelyHudBroadcasts.attach(applicationContext)
         GeelyClusterMap.attach(applicationContext)
         // Listens for its setup broadcast from the start, not only once a session has asked for location.
-        if (EcarxWheelSpeed.present()) GeelyImu.attach(applicationContext)
+        if (EcarxWheelSpeed.present()) {
+            GeelyImu.attach(applicationContext)
+            // Reads the car from the start, so the first connection already has a reading to declare.
+            GeelyVehicleStatus.attach(applicationContext)
+        }
         if (GeelyClusterMap.available(applicationContext)) {
             GeelyHudTest.attach(applicationContext)
             GeelyHudInfo.attach(applicationContext)
@@ -5913,10 +5925,11 @@ open class CarPlayHostActivity : ComponentActivity() {
             savePairRecord = { record -> AirPlayPersistence.saveLockdownRecord(this, record) },
             clearPairRecord = { devicePublicKey -> AirPlayPersistence.clearLockdownRecord(this, devicePublicKey) },
             locationProvider = locationProvider,
-            vehicleStatusProvider = if (com.shilapi.xcertplay.hud.BydOutputSettings.batteryToIphoneActive(this)) {
-                com.shilapi.xcertplay.hud.BydNavigationOutputs.batteryStatus(applicationContext)
-            } else {
-                null
+            vehicleStatusProvider = when {
+                com.shilapi.xcertplay.hud.BydOutputSettings.batteryToIphoneActive(this) ->
+                    com.shilapi.xcertplay.hud.BydNavigationOutputs.batteryStatus(applicationContext)
+                geelyVehicleStatusOffered() -> GeelyVehicleStatus.attach(applicationContext)
+                else -> null
             },
         )
         controller = next
