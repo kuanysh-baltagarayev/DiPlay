@@ -8,13 +8,14 @@ import org.junit.Test
 
 class GeelyVehicleStatusTest {
     @Test
-    fun readsTheFuelAsPercentOrAsLitres() {
-        assertEquals(35.0, geelyFuelPercent(3500f, tankLitres = 0)!!, 1e-9)
-        assertEquals(50.0, geelyFuelPercent(3500f, tankLitres = 70)!!, 1e-9)
+    fun readsTheFuelInMillilitres() {
+        // The Monjaro on 2026-12-09: 41800 raw while the car's own fill level read 70 %.
+        assertEquals(69.67, geelyFuelPercent(41_800f, tankLitres = 0)!!, 0.01)
+        assertEquals(50.0, geelyFuelPercent(35_000f, tankLitres = 70)!!, 1e-9)
         assertNull(geelyFuelPercent(null, 0))
         assertNull(geelyFuelPercent(Float.NaN, 0))
         assertNull(geelyFuelPercent(-100f, 0))
-        assertNull(geelyFuelPercent(50_000f, 0)) // 500 %: not a fill level
+        assertNull(geelyFuelPercent(300_000f, 0)) // 500 %: not a fill level
     }
 
     @Test
