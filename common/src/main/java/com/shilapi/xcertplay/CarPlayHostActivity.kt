@@ -5800,6 +5800,8 @@ open class CarPlayHostActivity : ComponentActivity() {
     private fun attachGeelyOutputs() {
         GeelyHudBroadcasts.attach(applicationContext)
         GeelyClusterMap.attach(applicationContext)
+        // Listens for its setup broadcast from the start, not only once a session has asked for location.
+        if (EcarxWheelSpeed.present()) GeelyImu.attach(applicationContext)
         if (GeelyClusterMap.available(applicationContext)) {
             GeelyHudTest.attach(applicationContext)
             GeelyHudInfo.attach(applicationContext)
