@@ -6,7 +6,17 @@ import com.shilapi.xcertplay.iap2.wire.Iap2Frame
 import kotlin.math.min
 import kotlin.math.roundToLong
 
-/** One reading of an electric vehicle's range and charge, as CarPlay's VehicleStatusUpdate carries it. */
+/** The engine a vehicle is declared with; only these two are reported. */
+enum class VehicleEngine(internal val wireValue: Int) {
+    GASOLINE(0),
+    ELECTRIC(2),
+}
+
+/**
+ * One reading of a vehicle's range, as CarPlay's VehicleStatusUpdate carries it: an electric
+ * vehicle's range and charge, or (with [engine] [VehicleEngine.GASOLINE], see [gasoline]) a petrol
+ * car's range, low-fuel warning and outside temperature.
+ */
 data class VehicleStatusSnapshot(
     val rangeKm: Int,
     val rangeWarning: Boolean,
@@ -15,7 +25,24 @@ data class VehicleStatusSnapshot(
     val maxChargeWh: Long?,
     val maxRangeKm: Int,
     val charging: Boolean = false,
-)
+    val engine: VehicleEngine = VehicleEngine.ELECTRIC,
+    /** Degrees Celsius; sent only by a petrol car, and only while it is known. */
+    val outsideTemperatureC: Int? = null,
+) {
+    companion object {
+        /** A petrol car's reading; the battery fields are not sent for it. */
+        fun gasoline(rangeKm: Int, rangeWarning: Boolean, outsideTemperatureC: Int?) = VehicleStatusSnapshot(
+            rangeKm = rangeKm,
+            rangeWarning = rangeWarning,
+            batteryPercent = 0.0,
+            currentChargeWh = null,
+            maxChargeWh = null,
+            maxRangeKm = 0,
+            engine = VehicleEngine.GASOLINE,
+            outsideTemperatureC = outsideTemperatureC,
+        )
+    }
+}
 
 /** Supplies the vehicle's status for CarPlay; null while no reading is available. */
 fun interface VehicleStatusProvider {
@@ -30,9 +57,9 @@ enum class EvChargingConnectors(internal vararg val wireValues: Int) {
 }
 
 /**
- * The identification to send: an electric vehicle is declared only while [provider] has a battery
- * reading, so the iPhone is never told about an EV that DiPlay cannot report (adb off or not
- * approved, or a car without these properties). Reads the provider's cached value; never blocks.
+ * The identification to send: a vehicle is declared only while [provider] has a reading, so the
+ * iPhone is never told about a vehicle that DiPlay cannot report (adb off or not approved, or a car
+ * without these properties). Reads the provider's cached value; never blocks.
  */
 fun Iap2IdentificationConfig.withVehicleStatusFrom(provider: VehicleStatusProvider?): Iap2IdentificationConfig =
     if (vehicleStatusEnabled && provider?.snapshot() == null) copy(vehicleStatusEnabled = false) else this
@@ -73,7 +100,41 @@ object Iap2VehicleStatus {
         }
     }
 
-    fun update(status: VehicleStatusSnapshot): Iap2Frame = Iap2Messages.buildRaw(VEHICLE_STATUS_UPDATE) {
+    /**
+     * IdentificationInformation params 20 and 21 for a petrol car: its range, the low-fuel warning
+     * and the outside temperature. Ids from Apple's iAP2 message catalog.
+     */
+    fun Iap2BodyBuilder.gasolineVehicleComponents(name: String) {
+        group(20) {
+            u16(0, 3) // Identifier
+            string(1, name) // Name
+            u8(2, VehicleEngine.GASOLINE.wireValue) // EngineType
+            string(6, name) // DisplayName
+            string(8, name) // MapsDisplayName
+        }
+        group(21) {
+            u16(0, 4) // Identifier
+            string(1, name) // Name
+            void(3) // Range
+            void(4) // OutsideTemperature
+            void(6) // RangeWarning
+            void(9) // RangeGasoline
+            void(13) // RangeWarningGasoline
+        }
+    }
+
+    fun update(status: VehicleStatusSnapshot): Iap2Frame =
+        if (status.engine == VehicleEngine.GASOLINE) gasolineUpdate(status) else electricUpdate(status)
+
+    private fun gasolineUpdate(status: VehicleStatusSnapshot): Iap2Frame = Iap2Messages.buildRaw(VEHICLE_STATUS_UPDATE) {
+        u16(3, status.rangeKm.coerceIn(0, 0xffff)) // Range, km
+        status.outsideTemperatureC?.let { i16(4, it.coerceIn(-100, 100)) } // OutsideTemperature, °C (int16)
+        bool(6, status.rangeWarning) // RangeWarning
+        u16(9, status.rangeKm.coerceIn(0, 0xffff)) // RangeGasoline, km
+        bool(13, status.rangeWarning) // RangeWarningGasoline
+    }
+
+    private fun electricUpdate(status: VehicleStatusSnapshot): Iap2Frame = Iap2Messages.buildRaw(VEHICLE_STATUS_UPDATE) {
         u16(3, status.rangeKm.coerceIn(0, 0xffff)) // Range, km
         bool(6, status.rangeWarning) // RangeWarning
         u16(11, status.rangeKm.coerceIn(0, 0xffff)) // RangeElectric, km
@@ -125,7 +186,14 @@ internal class Iap2VehicleStatusReporter(
         val status = provider?.snapshot() ?: return
         send(Iap2VehicleStatus.update(status))
         lastSentNanos = nanoTime()
-        onProgress("iap2 tx=0xa101 vehicle-status range=${status.rangeKm}km battery=${status.batteryPercent}% " +
-            "warning=${status.rangeWarning}")
+        onProgress(
+            if (status.engine == VehicleEngine.GASOLINE) {
+                "iap2 tx=0xa101 vehicle-status gasoline range=${status.rangeKm}km warning=${status.rangeWarning} " +
+                    "outside=${status.outsideTemperatureC}C"
+            } else {
+                "iap2 tx=0xa101 vehicle-status range=${status.rangeKm}km battery=${status.batteryPercent}% " +
+                    "warning=${status.rangeWarning}"
+            },
+        )
     }
 }
