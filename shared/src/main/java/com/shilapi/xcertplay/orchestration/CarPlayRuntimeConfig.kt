@@ -84,6 +84,9 @@ class CarPlayRuntimeConfig(
      */
     val wirelessIpv4Only: Boolean = false,
 ) {
+    /** Whether an attempt offers every served address: the driver's choice, but never where only IPv4 has a route. */
+    internal val offersAllWirelessAddresses: Boolean get() = offerAllWirelessAddresses && !wirelessIpv4Only
+
     init {
         require(iphoneDevices.all { it.vendorId == APPLE_VENDOR_ID }) {
             "iPhone USB identities must use Apple vendor ID 0x${APPLE_VENDOR_ID.toString(16)}"

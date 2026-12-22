@@ -1838,7 +1838,7 @@ class CarPlayController(
             // One family per attempt unless the driver opted in to all of them; then only addresses
             // that have a listener are offered, the published one first (#1356).
             val endpointHosts = startSessionHostAddresses(
-                publishedHost, servedAddresses, config.offerAllWirelessAddresses,
+                publishedHost, servedAddresses, config.offersAllWirelessAddresses,
             )
             val endpoint = Iap2WirelessCarPlayEndpoint(
                 ssid = hotspotInfo.ssid,
@@ -1856,7 +1856,7 @@ class CarPlayController(
             wirelessAirPlayEndpoint = endpoint
             debugLog(
                 "wireless endpoint " +
-                    "${startSessionAddressSummary(endpointHosts, config.offerAllWirelessAddresses)} " +
+                    "${startSessionAddressSummary(endpointHosts, config.offersAllWirelessAddresses)} " +
                     "port=${endpoint.airPlayPort} channel=${endpoint.channel} security=${endpoint.security}",
             )
             media.setIapTunnelHandler(::startWirelessTunnelControl)
