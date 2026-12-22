@@ -126,7 +126,7 @@ internal object GeelyClusterMap {
     private const val DISPLAY_ID = 2
     /** BYD's own cluster display; DiPlay's BYD cluster output owns those head units. */
     private const val BYD_CLUSTER_DISPLAY = "fission_bg"
-    private const val MIRROR_KEY = "geely-cluster"
+    internal const val MIRROR_KEY = "geely-cluster"
     /** ECARX keeps the cluster's navigation mode here; 3 is the map mode DiPlay switches to. */
     private const val NAVI_MODE_SETTING = "NaviMode"
     /** A mode change this soon after DiPlay's own switch is DiPlay's, not someone else's. */
@@ -140,6 +140,8 @@ internal object GeelyClusterMap {
     @Volatile private var available: Boolean? = null
     @Volatile private var checkedAt = 0L
     @Volatile private var wanted = false
+    /** The centre card or a launcher shows a copy of the map; written on the main thread. */
+    @Volatile private var copyShown = false
     /** The mode of the current session, fixed when it connects: the stream was asked for in that mode. */
     @Volatile private var activeHud = false
     /** HUD mode only: the window follows the route by itself instead of waiting for SRC. */
@@ -257,9 +259,11 @@ internal object GeelyClusterMap {
         val app = appContext.applicationContext
         context = app
         releaseStale(app)
-        BydNavigationOutputs.clusterUiFilter = { requested -> requested && wanted }
+        BydNavigationOutputs.clusterUiFilter = { requested -> requested && geelyMapDrawn(wanted, copyShown) }
         CarPlayGlance.connectionListener = { next -> main.post { onConnected(next) } }
-        MapMirrors.addStreamListener { active -> if (active && !wanted) control(false) }
+        copyShown = MapMirrors.anyExcept(MIRROR_KEY)
+        MapMirrors.addMirrorListener(::onMirrorsChanged)
+        MapMirrors.addStreamListener { active -> if (active && !geelyMapDrawn(wanted, copyShown)) control(false) }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 when (intent.action) {
@@ -360,7 +364,7 @@ internal object GeelyClusterMap {
         if (mode == EcarxDim.NAVI_MODE_FULL) return@Runnable
         Log.i(TAG, "the cluster left map mode (NaviMode $mode) without DiPlay; closing the map window")
         wanted = false
-        control(false)
+        releaseMap()
         close(restoreCluster = false)
         send(ACTION_END)
     }
@@ -389,7 +393,7 @@ internal object GeelyClusterMap {
     private fun hideRequested() {
         if (!wanted) return
         wanted = false
-        control(false)
+        releaseMap()
         close()
         if (!activeHud) send(ACTION_END)
     }
@@ -551,7 +555,7 @@ internal object GeelyClusterMap {
         if (!added) {
             // The window is gone: say so, so SRC opens it again and MConfig+ does not wait for a HIDE.
             wanted = false
-            control(false)
+            releaseMap()
             close()
         }
         GeelyHudInfo.raise()
@@ -638,6 +642,17 @@ internal object GeelyClusterMap {
         view.setGuidance(card.guidance)
     }
 
+    /** A copy of the map came or went: the iPhone draws the map for it even while DiPlay's own window is closed. */
+    private fun onMirrorsChanged() {
+        val next = MapMirrors.anyExcept(MIRROR_KEY)
+        if (next == copyShown) return
+        copyShown = next
+        if (!wanted) control(next)
+    }
+
+    /** DiPlay's own window closes: the iPhone stops drawing unless a copy still shows the map. */
+    private fun releaseMap() = control(copyShown)
+
     /** showUI/stopUI go through the session's command worker, never the main thread. */
     private fun control(shown: Boolean) {
         worker.post { runCatching { BydNavigationOutputs.clusterStreamControl(shown) } }
@@ -679,6 +694,9 @@ internal object GeelyClusterMap {
         override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
     }
 }
+
+/** Whether the iPhone has to draw the map: for DiPlay's own window, or for a copy on the centre screen. */
+internal fun geelyMapDrawn(window: Boolean, copy: Boolean): Boolean = window || copy
 
 private const val RECHECK_MILLIS = 10_000L
 

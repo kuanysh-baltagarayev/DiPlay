@@ -34,6 +34,7 @@ internal object MapMirrors {
     private val main = Handler(Looper.getMainLooper())
     private val surfaces = LinkedHashMap<String, Surface>()
     private val aspectListeners = CopyOnWriteArraySet<() -> Unit>()
+    private val mirrorListeners = CopyOnWriteArraySet<() -> Unit>()
     private val streamListeners = CopyOnWriteArraySet<(Boolean) -> Unit>()
 
     /** Set by the CarPlay screen: applies one mirror to its current media sink. */
@@ -60,12 +61,16 @@ internal object MapMirrors {
         }
         sink?.invoke(key, surface)
         onChanged?.invoke()
+        mirrorListeners.forEach { it() }
     }
 
     val any: Boolean get() = surfaces.isNotEmpty()
 
+    /** Whether the map is shown anywhere but on the surface named [key]. */
+    fun anyExcept(key: String): Boolean = surfaces.keys.any { it != key }
+
     /** Whether a launcher shows the map (see [MapEmbedService]), so the centre card is not needed. */
-    val launcherShowsMap: Boolean get() = surfaces.keys.any { it != CARD }
+    val launcherShowsMap: Boolean get() = surfaces.keys.any { it != CARD && it != GeelyClusterMap.MIRROR_KEY }
 
     fun setStreamActive(active: Boolean) {
         main.post {
@@ -78,6 +83,11 @@ internal object MapMirrors {
     fun addAspectListener(listener: () -> Unit) { aspectListeners.add(listener) }
 
     fun removeAspectListener(listener: () -> Unit) { aspectListeners.remove(listener) }
+
+    /** Called after the set of mirrors changed, beside [onChanged]. */
+    fun addMirrorListener(listener: () -> Unit) { mirrorListeners.add(listener) }
+
+    fun removeMirrorListener(listener: () -> Unit) { mirrorListeners.remove(listener) }
 
     fun addStreamListener(listener: (Boolean) -> Unit) { streamListeners.add(listener) }
 
