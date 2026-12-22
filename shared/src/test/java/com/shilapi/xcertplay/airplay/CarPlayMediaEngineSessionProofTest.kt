@@ -149,6 +149,30 @@ class CarPlayMediaEngineSessionProofTest {
         }
     }
 
+    @Test fun framesOfAHiddenClusterMapAreCounted() {
+        val frames = LinkedBlockingQueue<List<Byte>>()
+        val engine = CarPlayMediaEngine(frameSink(frames))
+        val session = session(connectedSocket())
+        fun field(owner: Any, name: String) = owner.javaClass.getDeclaredField(name).apply { isAccessible = true }
+        val token = Any()
+        val content = Class.forName("com.shilapi.xcertplay.airplay.AirPlaySession\$ClusterContent").declaredConstructors
+            .single { it.parameterCount == 5 }.apply { isAccessible = true }.newInstance(1, null, null, false, token)
+        field(session, "clusterContent").set(session, content)
+        try {
+            screenPeer(engine, session, type = 111) { key, send ->
+                send(sealedFrame(key, 0, NAL))
+                assertEquals(ANNEX_B, frames.poll(10, TimeUnit.SECONDS))
+                val watch = field(session, "hiddenClusterWatch").get(session)!!
+                val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+                while (field(watch, "hiddenAs").get(watch) !== token && System.nanoTime() < deadline) Thread.sleep(5)
+                assertTrue(field(watch, "hiddenAs").get(watch) === token)
+            }
+        } finally {
+            engine.onSessionClosed(session)
+            session.close()
+        }
+    }
+
     @Test fun anUndecryptableMainScreenFrameDoesNotCount() {
         val frames = LinkedBlockingQueue<List<Byte>>()
         val engine = CarPlayMediaEngine(frameSink(frames))

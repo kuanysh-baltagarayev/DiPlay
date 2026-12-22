@@ -122,6 +122,27 @@ class ClusterContentTest {
         } finally { session.close() }
     }
 
+    private fun mapFrames(session: AirPlaySession, fromSecond: Int, seconds: Int) = repeat(seconds * 25) {
+        session.noteClusterFrame(80_000, (fromSecond * 25L + it) * 40_000_000L)
+    }
+
+    @Test fun aHiddenMapThatGoesOnStreamingIsStoppedAgain() {
+        val session = session(CarPlayClusterDisplay.MAP_URL)
+        try {
+            setup(session)
+            val event = eventReady(session)
+            mapFrames(session, 0, 20) // Shown: its frames are wanted.
+            assertEquals(0, event.writes)
+            assertTrue(session.setClusterUiShown(false))
+            mapFrames(session, 20, 8)
+            assertEquals(listOf("stopUI", "stopUI"), commands(event).map { it["type"] })
+            assertEquals(mapOf("uuid" to AirPlayInfoPlist.ALT_UUID), commands(event).last()["params"])
+            assertTrue(session.setClusterUiShown(true))
+            mapFrames(session, 28, 60)
+            assertEquals(listOf("stopUI", "stopUI", "showUI", "forceKeyFrame"), commands(event).map { it["type"] })
+        } finally { session.close() }
+    }
+
     @Test fun anUnavailableEventChannelKeepsTheOldUrlUntilRetryActuallyDelivers() {
         val session = session(CarPlayClusterDisplay.Content.TURN_CARD.url)
         try {

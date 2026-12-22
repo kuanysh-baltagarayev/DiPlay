@@ -241,6 +241,26 @@ class AirPlaySession(
         }
     }
 
+    private val hiddenClusterWatch = HiddenClusterStreamWatch()
+
+    /**
+     * Called for every cluster frame, on the stream's receive thread: repeats `stopUI` while the iPhone goes on
+     * drawing a cluster UI that DiPlay has hidden ([HiddenClusterStreamWatch]).
+     */
+    internal fun noteClusterFrame(bytes: Int, nowNs: Long = System.nanoTime()) {
+        val content = clusterContent ?: return
+        if (content.shown) return hiddenClusterWatch.shown()
+        val repeat = hiddenClusterWatch.onHiddenFrame(content.token, bytes, nowNs) ?: return
+        synchronized(clusterCommandLock) {
+            // showUI or a new stream may have come first.
+            val current = clusterContent
+            if (closed.get() || current == null || current.shown || current.token !== content.token) return
+            val sent = sendCommand(mapOf("type" to "stopUI", "params" to mapOf("uuid" to AirPlayInfoPlist.ALT_UUID)))
+            logDebug("Cluster map: hidden but still streaming kbps=${repeat.kbps}; stopUI again " +
+                "${repeat.number}/${HiddenClusterStreamWatch.MAX_REPEATS} sent=$sent")
+        }
+    }
+
     private data class ClusterContent(val stream: Int, val requested: String?, val displayed: String?,
         val shown: Boolean = true, val token: Any = Any())
     private val clusterContentLock = Any()

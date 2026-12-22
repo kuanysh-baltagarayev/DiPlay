@@ -165,6 +165,14 @@ class CarPlayMediaEngine(
         }
     }
 
+    /** [sink], noting on [session] how much the cluster stream sends. */
+    private fun clusterNotingSink(session: AirPlaySession): MediaSink = object : MediaSink by sink {
+        override fun onVideoFrame(type: Int, naluBytes: ByteArray, senderNanos: Long, arrivalNanos: Long) {
+            sink.onVideoFrame(type, naluBytes, senderNanos, arrivalNanos)
+            session.noteClusterFrame(naluBytes.size)
+        }
+    }
+
     override fun setIapTunnelHandler(handler: ((BlockingDuplexByteStream) -> Boolean)?) {
         iapTunnelHandler = handler
     }
@@ -193,7 +201,11 @@ class CarPlayMediaEngine(
                 session.logDebug("Video recovery: requested keyframe sent=$sent")
             }
         }
-        val frameSink = if (type == STREAM_TYPE_MAIN_SCREEN) mainVideoNotingSink(session) else sink
+        val frameSink = when (type) {
+            STREAM_TYPE_MAIN_SCREEN -> mainVideoNotingSink(session)
+            STREAM_TYPE_ALT_SCREEN -> clusterNotingSink(session)
+            else -> sink
+        }
         val port = screen.listen(
             object : ScreenStream.Listener by currentScreenListener(type, frameSink, isCurrent = { streams[streamKey] === screen }) {
                 override fun onClosed(cause: Throwable?) {
