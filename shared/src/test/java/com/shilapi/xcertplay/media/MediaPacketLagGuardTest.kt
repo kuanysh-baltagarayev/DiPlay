@@ -25,6 +25,40 @@ class MediaPacketLagGuardTest {
         assertTrue("must eliminate stale packets on sustained overload", dropped > 0)
     }
 
+    /** The 2026-11-30 log: 4 s without music, a burst of late packets, then the usual 0.4 s bursts. */
+    @Test fun afterTheCutMusicThatArrivesInNormalBurstsIsKept() {
+        val queue = LinkedBlockingQueue<Packet>(192)
+        val guard = MediaPacketLagGuard(48_000)
+        var nowNs = 1_000_000_000L
+        var sample = 0
+        fun arrive(count: Int): Int = (0 until count).sumOf {
+            sample += 1024
+            queue.offer(Packet(sample))
+            guard.recover(queue, sample, Packet::sample, nowNs)
+        }
+        assertEquals(0, arrive(110))
+        nowNs += 1_600_000_000L
+        assertTrue("the sustained backlog is cut", arrive(1) > 80)
+        // About 0.5 s waits; each 0.4 s the player takes 18 packets and the next 18 arrive at once.
+        repeat(20) { round ->
+            assertEquals("round $round", 0, arrive(18))
+            nowNs += 384_000_000L
+            repeat(18) { queue.poll() }
+        }
+    }
+
+    @Test fun afterTheCutABurstStillGetsItsGrace() {
+        val queue = LinkedBlockingQueue<Packet>(192)
+        val guard = MediaPacketLagGuard(48_000)
+        repeat(110) { queue.offer(Packet(it * 1024)) }
+        assertEquals(0, guard.recover(queue, 109 * 1024, Packet::sample, 1_000_000_000L))
+        assertTrue(guard.recover(queue, 109 * 1024, Packet::sample, 2_600_000_000L) > 0)
+        queue.poll()
+        assertEquals(0, guard.recover(queue, 109 * 1024, Packet::sample, 2_700_000_000L))
+        repeat(80) { queue.offer(Packet((110 + it) * 1024)) }
+        assertEquals(0, guard.recover(queue, 189 * 1024, Packet::sample, 2_800_000_000L))
+    }
+
     @Test fun wifiCatchupBurstIsPreservedIfDecoderCatchesUpQuickly() {
         val queue = LinkedBlockingQueue<Packet>(192)
         val guard = MediaPacketLagGuard(48_000)

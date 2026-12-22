@@ -5,6 +5,10 @@ import java.util.concurrent.LinkedBlockingQueue
 /**
  * Detects a *sustained* compressed-media backlog using RTP timestamps, independently of
  * packet-count or codec frame size. A short Wi-Fi catch-up burst must not be discarded.
+ *
+ * A sustained backlog is cut to [RECOVERY_TARGET_NS]. While the backlog then stays above that level it is cut again
+ * once it passes [RECOVERY_LIMIT_NS], without another grace. The limit is well above the target because Wi-Fi hands
+ * music over in bursts of about 0.4 s: trimming to the target on every packet also dropped music that was on time.
  */
 internal class MediaPacketLagGuard(private val clockRate: Int) {
     private var congestionSinceNs = 0L
@@ -39,12 +43,11 @@ internal class MediaPacketLagGuard(private val clockRate: Int) {
             }
             if (nowNs - congestionSinceNs < CONGESTION_GRACE_NS) return 0
             recovering = true
-        }
-        if (delayNs <= RECOVERY_END_NS) {
+        } else if (delayNs <= RECOVERY_TARGET_NS) {
             recovering = false
             congestionSinceNs = 0
             return 0
-        }
+        } else if (delayNs <= RECOVERY_LIMIT_NS) return 0
         var removed = 0
         while (queue.isNotEmpty() &&
             pendingFrames(queue, newestSample, timestampOf) * 1_000_000_000L /
@@ -60,6 +63,6 @@ internal class MediaPacketLagGuard(private val clockRate: Int) {
         const val CONGESTION_THRESHOLD_NS = 1_500_000_000L
         const val CONGESTION_GRACE_NS = 1_500_000_000L
         const val RECOVERY_TARGET_NS = 500_000_000L
-        const val RECOVERY_END_NS = 200_000_000L
+        const val RECOVERY_LIMIT_NS = 1_000_000_000L
     }
 }

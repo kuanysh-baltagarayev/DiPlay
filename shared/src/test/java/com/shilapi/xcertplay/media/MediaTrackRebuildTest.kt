@@ -463,6 +463,79 @@ class MediaTrackRebuildTest {
         assertTrue(stallLines().all { it.endsWith("rebuilding the track once") })
     }
 
+    private fun awaitFailed(failing: Any) {
+        val deadlineNs = System.nanoTime() + 10_000_000_000L
+        while (field("failed").get(failing) != true) {
+            assertTrue(reports.toString(), System.nanoTime() < deadlineNs)
+            Thread.sleep(1)
+        }
+    }
+
+    private fun current(id: AudioStreamId): Any = (AndroidMediaSink::class.java.getDeclaredField("audioRenderers")
+        .apply { isAccessible = true }.get(sink) as Map<*, *>)[id]!!
+
+    private fun useTestClockForRestarts() {
+        val clock: () -> Long = { nowNs }
+        AndroidMediaSink::class.java.getDeclaredField("audioRestartClock").apply { isAccessible = true }.set(sink, clock)
+    }
+
+    @Test fun aFailedWorkerIsReplacedWhileTheStreamGoesOn() {
+        useTestClockForRestarts()
+        val id = AudioStreamId(100, "media")
+        val format = AudioFormat(AudioCodecKind.LPCM, 48_000, 2, 100, "media")
+        val packet = ByteArray(12 + PACKET_BYTES)
+        CarTrack.refuseBuild = true
+        sink.onAudioStarted(id, format, 0)
+        awaitFailed(renderer)
+        CarTrack.refuseBuild = false
+
+        sink.onAudioRtp(id, format, packet, 0)
+        val second = current(id)
+        assertNotSame(renderer, second)
+        assertEquals(1, reports.count { it.startsWith("Audio: renderer restarted audioType=media codec=LPCM restart=1/3") })
+        val deadlineNs = System.nanoTime() + 10_000_000_000L
+        var sample = 0
+        while (CarTrack.tracks.none { it.written > 0 }) {
+            assertTrue(reports.toString(), System.nanoTime() < deadlineNs)
+            sample += PACKET_FRAMES
+            sink.onAudioRtp(id, format, packet, sample)
+            Thread.sleep(1)
+        }
+        assertSame(second, current(id))
+    }
+
+    @Test fun aStreamThatKeepsFailingIsNotRestartedOnEveryPacket() {
+        useTestClockForRestarts()
+        val id = AudioStreamId(100, "media")
+        val format = AudioFormat(AudioCodecKind.LPCM, 48_000, 2, 100, "media")
+        val packet = ByteArray(12 + PACKET_BYTES)
+        fun restarted() = reports.count { it.startsWith("Audio: renderer restarted") }
+        CarTrack.refuseBuild = true
+        sink.onAudioStarted(id, format, 0)
+        for ((index, waitNs) in AudioRendererRestarts.WAIT_NS.withIndex()) {
+            awaitFailed(current(id))
+            if (waitNs > 0) {
+                nowNs += waitNs - 1
+                repeat(5) { sink.onAudioRtp(id, format, packet, it * PACKET_FRAMES) }
+                assertEquals(index, restarted())
+                nowNs += 1
+            }
+            sink.onAudioRtp(id, format, packet, 0)
+            assertEquals(index + 1, restarted())
+        }
+        awaitFailed(current(id))
+        nowNs += 10_000_000_000L
+        repeat(5) { sink.onAudioRtp(id, format, packet, it * PACKET_FRAMES) }
+        assertEquals(3, restarted())
+
+        // The iPhone ended the stream: the next one starts fresh.
+        sink.onAudioStopped(id)
+        CarTrack.refuseBuild = false
+        sink.onAudioStarted(id, format, 0)
+        assertEquals(false, field("failed").get(current(id)))
+        assertEquals(3, restarted())
+    }
+
     /**
      * A track that holds half a second and, when the car takes audio, plays 20 ms for each packet written. A start the
      * car refuses ([startAccepted]) leaves it PLAYING for Java but inactive, until a later play() is accepted.

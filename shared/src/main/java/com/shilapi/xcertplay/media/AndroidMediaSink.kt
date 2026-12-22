@@ -341,6 +341,10 @@ class AndroidMediaSink(
     internal var detachGraceNanos = 500_000_000L
     private val mediaAudioTypes = mutableSetOf<AudioStreamId>()
     private val audioRenderers = ConcurrentHashMap<AudioStreamId, AudioRenderer>()
+    /** Per running stream, the renderers rebuilt after a failure; guarded by this sink. */
+    private val audioRestarts = HashMap<AudioStreamId, AudioRendererRestarts>()
+    /** The clock of [audioRestarts]; tests replace it. */
+    private var audioRestartClock: () -> Long = System::nanoTime
     @Volatile private var navigationAttenuationDb = NavigationAudioGain.clamp(navigationAttenuationDb)
 
     /** Apply a saved Audio setting to existing navigation tracks without reconnecting CarPlay. */
@@ -645,6 +649,7 @@ class AndroidMediaSink(
     override fun onAudioStopped(id: AudioStreamId) {
         synchronized(this) {
             audioRenderers.remove(id)?.close()
+            audioRestarts.remove(id)
             callEchoReferences.remove(id)
         }
         updateMediaAudio(id, false)
@@ -930,13 +935,21 @@ class AndroidMediaSink(
     @Synchronized
     private fun audioRenderer(id: AudioStreamId, format: AudioFormat): AudioRenderer {
         val existing = audioRenderers[id]
-        if (existing?.format == format) return existing
+        val sameFormat = existing?.format == format
+        if (existing != null && sameFormat && !existing.failed) return existing
+        // A worker that failed has released its track and decoder. Nothing else replaces it: the iPhone does not
+        // know, and goes on sending the same stream.
+        val restarts = audioRestarts.getOrPut(id) { AudioRendererRestarts() }
+        if (existing != null && sameFormat && !restarts.due(audioRestartClock())) return existing
         existing?.close()
         // A replacement owns a fresh ring: the old worker can still finish a blocking write.
         // The car's phone audio state cancels the echo itself; a second canceller would work against it.
         val echoReference = if (callEchoCancellation && format.audioType == TELEPHONY_AUDIO_TYPE && format.sampleRate > 0 &&
             !PhoneAudioRoute.carPlayCallsUseCarAudio()) {
-            EchoReference(format.sampleRate).also { callEchoReferences[id] = it }
+            // The call's microphone keeps the reference it started with, so a restart goes on filling that one;
+            // the failed worker no longer writes to it.
+            callEchoReferences[id]?.takeIf { sameFormat }
+                ?: EchoReference(format.sampleRate).also { callEchoReferences[id] = it }
         } else {
             callEchoReferences.remove(id)
             null
@@ -958,6 +971,7 @@ class AndroidMediaSink(
         ).also {
             if (format.audioType == TELEPHONY_AUDIO_TYPE) it.callBufferMillis = callBufferMillis
             it.readMusicVolume = ::readMusicVolume
+            it.failWithoutDecoder = !restarts.exhausted
             it.setNavigationAttenuationDb(navigationAttenuationDb)
             it.setCallAttenuationDb(callAttenuationDb)
             if (format.audioType == TELEPHONY_AUDIO_TYPE) it.onRoutedToEarpiece = { moveCallToLoudspeaker(id) }
@@ -965,6 +979,12 @@ class AndroidMediaSink(
             // Cover a Settings change made while this renderer was being prepared.
             it.setNavigationAttenuationDb(navigationAttenuationDb)
             it.setCallAttenuationDb(callAttenuationDb)
+            if (sameFormat) {
+                runCatching { onAudioDiagnostic("Audio: renderer restarted audioType=${format.audioType} " +
+                    "codec=${format.codec} restart=${restarts.count}/${AudioRendererRestarts.WAIT_NS.size}") }
+                // The stream has started already; onAudioStarted will not come again.
+                it.start()
+            }
         }
     }
 
@@ -2096,6 +2116,11 @@ private class AudioRenderer(
     private var lostFramesFilled = 0L
     @Volatile private var running = true
     @Volatile private var started = false
+    /** The worker ended on an error and has released everything; the sink replaces this renderer. */
+    @Volatile var failed = false
+        private set
+    /** Whether a decoder that cannot be set up fails the renderer, for another try; a property like [callBufferMillis]. */
+    var failWithoutDecoder = false
     private var codec: MediaCodec? = null
     @Volatile private var track: AudioTrack? = null
     @Volatile private var navigationAttenuationDb = 0
@@ -2194,6 +2219,7 @@ private class AudioRenderer(
     }
 
     fun submit(rtp: ByteArray, sample: Int) {
+        if (failed) return
         val now = System.nanoTime()
         if (started) {
             packetsReceived.incrementAndGet()
@@ -2263,6 +2289,7 @@ private class AudioRenderer(
     }
 
     private fun run() {
+        var workerFailed = false
         runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO) }
         try {
             runCatching { report("Audio: starting api=${Build.VERSION.SDK_INT} " +
@@ -2273,6 +2300,11 @@ private class AudioRenderer(
                 AudioCodecKind.AAC_LC -> configureCodec(MediaFormat.MIMETYPE_AUDIO_AAC)
                 AudioCodecKind.OPUS -> configureCodec(MediaFormat.MIMETYPE_AUDIO_OPUS)
                 AudioCodecKind.LPCM -> Unit
+            }
+            if (codec == null && format.codec != AudioCodecKind.LPCM && failWithoutDecoder) {
+                // configureCodec() has reported why.
+                workerFailed = true
+                return
             }
             createTrack()
             diagnosticStage = "focus"
@@ -2301,6 +2333,7 @@ private class AudioRenderer(
             // Worker shut down.
         } catch (error: Exception) {
             if (running) {
+                workerFailed = true
                 Log.e(TAG, "audio renderer worker failed", error)
                 reportFailure(error)
             }
@@ -2312,6 +2345,8 @@ private class AudioRenderer(
             runCatching { reportMediaStart(force = true) }
             runCatching { logStatsIfDue(force = true) }
             release()
+            // Last, so that a replacement never overlaps this track, decoder or audio focus.
+            if (workerFailed) failed = true
         }
     }
 
