@@ -72,7 +72,6 @@ import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -6280,7 +6279,7 @@ open class CarPlayHostActivity : ComponentActivity() {
             }
         }
         try {
-            ContextCompat.startForegroundService(this, Intent(this, DiPlaySessionService::class.java))
+            DiPlaySessionService.start(this)
             next.start()
         } catch (error: RuntimeException) {
             appendLog("Connection could not start: ${error.javaClass.simpleName}")
@@ -7086,6 +7085,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         restartGeneration += 1
         clearDisplayTransition()
         mainHandler.removeCallbacks(applyDisplaySize)
+        val serviceStart = DiPlaySessionService.latestStart()
         val oldController = controller
         val oldSink = sink
         if (oldController?.isWiredTransport == true) WiredTeardownGuard.hold(oldController)
@@ -7106,7 +7106,8 @@ open class CarPlayHostActivity : ComponentActivity() {
                 applicationContext.stopService(Intent(applicationContext, CarPlayVpnService::class.java))
             }
             Log.i(TAG, "shutdown complete clean=$clean")
-            applicationContext.stopService(Intent(applicationContext, DiPlaySessionService::class.java))
+            if (terminateProcess) DiPlaySessionService.awaitStarted(SERVICE_START_WAIT_MILLIS)
+            DiPlaySessionService.stop(applicationContext, serviceStart)
             teardownExecutor.shutdown()
             mainHandler.post { completion() }
             if (terminateProcess) {
@@ -7792,6 +7793,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         const val RECONNECT_DELAY_MILLIS = 2_000L
         const val IAP_TUNNEL_RECONNECT_DELAY_MILLIS = 15_000L
         const val CONTROLLER_CLOSE_TIMEOUT_MILLIS = 4_000L
+        const val SERVICE_START_WAIT_MILLIS = 1_000L
         const val WIRED_RESTART_CLOSE_TIMEOUT_MILLIS = 20_000L
         const val AUDIO_CAPTURE_MARKER = "audio-capture.enabled"
         const val AUDIO_CAPTURE_DIRECTORY = "audio-captures"
