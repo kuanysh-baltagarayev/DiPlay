@@ -3336,7 +3336,12 @@ private class AudioRenderer(
     private companion object {
         const val TAG = "xcertplay-usb"
         const val AAC_OBJECT_TYPE_LC = 2
-        const val MIN_OPUS_PACKET_BYTES = 4
+        /**
+         * Shorter packets carry no frame. Three bytes are a whole frame of silence (`F8 FF FE`): the iPhone sends
+         * them while the other side of a call is quiet. Skipped, they drained the call's start buffer, which never
+         * filled again, and speech ran dry too (Geely KX11, 2026-12-23: 291 underruns in a 32 s call).
+         */
+        const val MIN_OPUS_PACKET_BYTES = 3
         const val OPUS_CODEC_DELAY_NANOS = 6_500_000L
         const val OPUS_SEEK_PRE_ROLL_NANOS = 80_000_000L
         const val INPUT_TIMEOUT_US = 10_000L
